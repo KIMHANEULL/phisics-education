@@ -7,6 +7,10 @@
   var TYPE_NAMES = { mc: '객관식', ox: 'O/X', short: '단답', open: '공개 판정' };
   var filter = { stage: '', cat: '', text: '' };
   var importErrors = null; // {head, lines[]} — 가져오기에서 거부된 이유
+  var rendering = false;   // 화면을 다시 그리는 중(이때 지워지는 입력 칸의 blur 는 "확정"이 아니다)
+  var composing = false;   // 한글 조합 중
+  var pendingSync = false; // 조합이 끝나면 다시 그릴 것이 있음
+  var pairDraft = null;    // 대진 변경 드롭다운에서 고르던 값 {base, ids} — 다시 그려도 지워지지 않게
 
   /* ── 공통 ── */
   var msgTimer = null;
@@ -65,7 +69,12 @@
   /* 입력 칸 확정(change 또는 포커스가 떠날 때). 값이 그대로면 아무것도 하지 않는다 */
   function bindCommit(input, fn) {
     input._orig = input.value;
-    function go() { if (input.value === input._orig) return; input._orig = input.value; fn(); }
+    function go() {
+      // 다시 그리느라 칸이 지워질 때 브라우저가 내는 blur 는 무시한다(치다 만 값이 저장되지 않게). 한글 조합 중에도 확정하지 않는다
+      if (rendering || composing) return;
+      if (input.value === input._orig) return;
+      input._orig = input.value; fn();
+    }
     input.addEventListener('change', go);
     input.addEventListener('blur', go);
   }
@@ -85,12 +94,15 @@
       b.setAttribute('aria-selected', b.getAttribute('data-tab') === tab ? 'true' : 'false');
     });
     var y = window.scrollY;
-    main.innerHTML = '';
-    // 손상된 저장 데이터를 버리고 열었다면 알린다(확인을 누를 때까지 남는다)
-    store.getBank(); store.getConfig(); if (tab !== 'live') store.loadState();
-    store.notices().forEach(function (n) { main.appendChild(h('div.notice', { 'data-notice': n.key }, store.noticeText(n))); });
-    if (store.notices().length) main.appendChild(h('div.bar', B('알림 확인 (지우기)', function () { store.clearNotices(); render(); }, 'sm', { 'data-act': 'notice-ok' })));
-    ({ bank: renderBank, config: renderConfig, live: renderLive, data: renderData })[tab]();
+    rendering = true;
+    try {
+      main.innerHTML = '';
+      // 손상된 저장 데이터를 버리고 열었다면 알린다(확인을 누를 때까지 남는다)
+      store.getBank(); store.getConfig(); if (tab !== 'live') store.loadState();
+      store.notices().forEach(function (n) { main.appendChild(h('div.notice', { 'data-notice': n.key }, store.noticeText(n))); });
+      if (store.notices().length) main.appendChild(h('div.bar', B('알림 확인 (지우기)', function () { store.clearNotices(); render(); }, 'sm', { 'data-act': 'notice-ok' })));
+      ({ bank: renderBank, config: renderConfig, live: renderLive, data: renderData })[tab]();
+    } finally { rendering = false; }
     window.scrollTo(0, y);
   }
 
@@ -255,15 +267,30 @@
         h('div.foot', B('취소', function () { editor.close(); }), B('저장', function () {
           sync();
           if (!q.text.trim()) return msg('문제 문장을 입력하세요.', true);
-          if (q.type === 'mc' && q.choices.filter(function (c) { return c.trim(); }).length < 2) return msg('보기를 2개 이상 입력하세요.', true);
-          if (!(isFinite(q.time) && q.time >= 5 && q.time <= 600)) return msg('제한 시간은 5~600초 사이의 숫자로 넣어 주세요.', true);
-          if (!(isFinite(q.points) && q.points >= 0)) return msg('배점은 0 이상의 숫자로 넣어 주세요.', true);
-          if (!(isFinite(q.penalty) && q.penalty >= 0)) return msg('오답 감점은 0 이상의 숫자로 넣어 주세요(없으면 0).', true);
+          var removed = 0;
+          if (q.type === 'mc') {
+            // 빈 보기는 저장하지 않는다(가져오기 검사와 같은 기준). 정답 번호는 남은 보기에 맞춰 다시 매긴다
+            if (!String(q.choices[q.answer] == null ? '' : q.choices[q.answer]).trim()) return msg('정답으로 표시한 보기가 비어 있습니다. 정답 보기에 내용을 넣거나 다른 보기를 정답으로 골라 주세요.', true);
+            var kept = [], ans = 0;
+            q.choices.forEach(function (c, i) { if (String(c).trim() === '') { removed++; return; } if (i === q.answer) ans = kept.length; kept.push(String(c).trim()); });
+            if (kept.length < 2) return msg('보기를 2개 이상 입력하세요.', true);
+            q.choices = kept; q.answer = ans;
+          } else if (q.type === 'short') {
+            if (!String(q.answer == null ? '' : q.answer).trim()) return msg('단답 문제는 정답을 입력해야 합니다. (정답 없이 선생님이 직접 공개하려면 유형을 「공개 판정」으로 바꾸세요.)', true);
+          }
+          if (!(isFinite(q.time) && q.time >= 5 && q.time <= 600)) { if (removed) paint(); return msg('제한 시간은 5~600초 사이의 숫자로 넣어 주세요.', true); }
+          if (!(isFinite(q.points) && q.points >= 0)) { if (removed) paint(); return msg('배점은 0 이상의 숫자로 넣어 주세요.', true); }
+          if (!(isFinite(q.penalty) && q.penalty >= 0)) { if (removed) paint(); return msg('오답 감점은 0 이상의 숫자로 넣어 주세요(없으면 0).', true); }
           var b = getBank(), norm;
-          if (isNew) { q.id = newId(b, q.stage); norm = store.normQ(q); b.push(norm); }
-          else { norm = store.normQ(q); var i = b.indexOf(find(b, q.id)); if (i < 0) b.push(norm); else b[i] = norm; }
-          if (!saveBank(b)) return; // 실패하면 창을 닫지 않는다
-          editor.close(); msg('저장했습니다'); render();
+          if (isNew) q.id = newId(b, q.stage);
+          norm = store.normQ(q);
+          // 가져오기와 같은 검사: 여기서 저장한 문항은 내보냈다가 그대로 다시 가져올 수 있어야 한다
+          var bad = store.checkQ(norm);
+          if (bad.length) { if (isNew) q.id = ''; if (removed) paint(); return msg('저장하지 않았습니다 — ' + bad[0], true); }
+          if (isNew) b.push(norm);
+          else { var i = b.indexOf(find(b, q.id)); if (i < 0) b.push(norm); else b[i] = norm; }
+          if (!saveBank(b)) { if (isNew) q.id = ''; return; } // 실패하면 창을 닫지 않는다
+          editor.close(); msg(removed ? '저장했습니다 (빈 보기 ' + removed + '개는 뺐습니다)' : '저장했습니다'); render();
         }, 'pri', { 'data-act': 'q-save' }))));
     }
     paint();
@@ -405,24 +432,35 @@
       var p = h('div.panel.team', { style: '--c:' + c.color },
         h('div.row', name, h('span.tag', c.name + ' · ' + c.ability.name)),
         h('div.row', h('label.l', '에너지 조각'), score, [-50, -10, 10, 50].map(function (d) {
-          return B((d > 0 ? '+' : '') + d, function () { mutate(function () { E.pushUndo('점수 수동 조정'); E.addScore(t.id, d); }); }, 'sm');
+          return B(SL.signed(d), function () { mutate(function () { E.pushUndo('점수 수동 조정'); E.addScore(t.id, d); }); }, 'sm');
         })),
         h('div.row', h('label.l', '능력 남은 횟수'), h('b', String(t.abilityLeft)),
-          B('−', function () { mutate(function () { var x = E.team(t.id); x.abilityLeft = Math.max(0, x.abilityLeft - 1); }); }, 'sm'),
-          B('+', function () { mutate(function () { E.team(t.id).abilityLeft++; }); }, 'sm')));
+          B('−', function () { mutate(function () { var x = E.team(t.id); if (!x || x.abilityLeft <= 0) return; E.pushUndo('능력 횟수 조정'); x.abilityLeft--; }); }, 'sm'),
+          B('+', function () { mutate(function () { var x = E.team(t.id); if (!x) return; E.pushUndo('능력 횟수 조정'); x.abilityLeft++; }); }, 'sm')));
       var items = h('div.row', h('label.l', '아이템'));
       E.ITEM_IDS.forEach(function (id) {
         var n = t.items.filter(function (x) { return x === id; }).length;
         items.appendChild(h('span', { style: 'white-space:nowrap' }, story.items[id].icon + ' ' + story.items[id].name + ' ' + n + ' ',
-          B('−', function () { mutate(function () { E.takeItem(t.id, id); }); }, 'sm', n ? {} : { disabled: '' }),
-          B('+', function () { mutate(function () { E.giveItem(t.id, id); }); }, 'sm', { 'data-give': t.id + ':' + id })));
+          B('−', function () { mutate(function () { var x = E.team(t.id); if (!x || x.items.indexOf(id) < 0) return; E.pushUndo('아이템 회수'); E.takeItem(t.id, id); }); }, 'sm', n ? {} : { disabled: '' }),
+          B('+', function () { mutate(function () { if (!E.team(t.id)) return; E.pushUndo('아이템 지급'); E.giveItem(t.id, id); }); }, 'sm', { 'data-give': t.id + ':' + id })));
       });
       p.appendChild(items);
       grid.appendChild(p);
     });
     main.appendChild(grid);
     var last = S.undo[S.undo.length - 1];
-    main.appendChild(h('div.bar', B('↩ 되돌리기' + (last ? ' — ' + last.label : ''), function () { mutate(function () { E.undo(); }); }, '', last ? {} : { disabled: '' })));
+    main.appendChild(h('div.bar', B('↩ 되돌리기' + (last ? ' — 「' + SL.esc(last.label) + '」 직전으로' : ''), function () {
+      SL.state = store.loadState();
+      var pv = SL.state && E.undoPreview();
+      if (!pv) { msg('되돌릴 것이 없습니다.', true); return render(); }
+      if (!confirm('「' + pv.label + '」 직전으로 돌아갑니다.\n\n' +
+        (pv.full ? '게임 화면도 그 시점으로 돌아갑니다.' : '팀의 점수·능력·아이템만 그때 값으로 돌아갑니다(화면과 경기 결과는 그대로).') + '\n' +
+        (pv.n ? '그 뒤에 한 기록·판정 ' + pv.n + '건은 사라집니다. (' + pv.lost.join(' · ') + ')' : '그 뒤에 달라진 기록은 없습니다.') +
+        '\n\n되돌리기는 지금 하는 미션 안에서만 됩니다.')) return;
+      var depth = SL.state.undo.length;
+      mutate(function (S2) { if (S2.undo.length === depth) E.undo(); }, sig);
+    }, '', last ? { 'data-act': 'undo' } : { disabled: '' }),
+      h('span.help', last ? '지금 하는 미션 안에서 한 일만 되돌릴 수 있습니다.' : '되돌릴 것이 없습니다(미션이 바뀌면 목록이 비워집니다).')));
 
     // 스테이지
     main.appendChild(h('h3', '스테이지 이동 · 건너뛰기'));
@@ -462,7 +500,12 @@
       });
       mg.appendChild(h('div.bar',
         B('게임 창을 결과 표로', function () { mutate(function (S2) { if (!S2.cur.mini.applied) S2.cur.mini.phase = 'result'; }, sig); }, '', mini.applied ? { disabled: '' } : { 'data-act': 'mini-result' }),
-        B('점수 반영', function () { mutate(function () { E.miniApply(); }, sig); }, 'pri', mini.applied ? { disabled: '' } : { 'data-act': 'mini-apply' })));
+        B('점수 반영', function () {
+          SL.state = store.loadState();
+          var miss = SL.state && SL.state.cur && SL.state.cur.mini ? E.miniMissing().map(function (id) { return E.team(id).name; }) : [];
+          if (miss.length && !confirm(miss.join(', ') + ' 기록이 없습니다. 0점으로 반영할까요?')) return;
+          mutate(function () { E.miniApply(); }, sig);
+        }, 'pri', mini.applied ? { disabled: '' } : { 'data-act': 'mini-apply' })));
     } else mg.appendChild(h('span', '지금은 미니게임 미션이 아닙니다. 미니게임 미션이 시작되면 여기에 입력 칸이 나타납니다.'));
     main.appendChild(mg);
 
@@ -475,7 +518,7 @@
         var mt = f.matches[mid], row = h('div.row', { 'data-match': mid }, h('label.l', mt.name));
         [mt.a, mt.b].forEach(function (tid, i) {
           if (tid == null) { row.appendChild(h('span.tag', '미정')); return; }
-          row.appendChild(B(E.team(tid).name + (mt.winner === tid ? ' ✓ 승' : '') + ' (' + mt.wins[i] + ')', function () { mutate(function (S2) { if (S2.final) E.setMatchWinner(mid, tid); }, sig); }, mt.winner === tid ? 'on' : '', { 'data-win': tid }));
+          row.appendChild(B(SL.esc(E.team(tid).name) + (mt.winner === tid ? (mt.manual ? ' ✓ 승 · 교사 지정' : ' ✓ 승') : '') + ' (이긴 판 ' + mt.wins[i] + ')', function () { mutate(function (S2) { if (S2.final) E.setMatchWinner(mid, tid); }, sig); }, mt.winner === tid ? 'on' : '', { 'data-win': tid }));
         });
         row.appendChild(B('결과 지움', function () { mutate(function (S2) { if (S2.final) E.setMatchWinner(mid, null); }, sig); }, 'sm', { 'data-clear': mid }));
         tp.appendChild(row);
@@ -483,8 +526,14 @@
       // 대진 변경
       var labels = f.n >= 4 ? ['준결승 1 — A', '준결승 1 — B', '준결승 2 — A', '준결승 2 — B'] : f.n === 3 ? ['결승 직행(부전승)', '준결승 — A', '준결승 — B'] : ['결승 — A', '결승 — B'];
       var curIds = f.n >= 4 ? [f.matches.sf1.a, f.matches.sf1.b, f.matches.sf2.a, f.matches.sf2.b] : f.n === 3 ? [f.matches.final.a, f.matches.sf1.a, f.matches.sf1.b] : [f.matches.final.a, f.matches.final.b];
+      // 고르던 값은 (대진이 그대로인 동안) 다시 그려도 남긴다 — 게임 창이 저장할 때마다 처음 값으로 돌아가지 않게
+      var base = f.n + ':' + curIds.join(',');
+      if (pairDraft && pairDraft.base !== base) pairDraft = null;
+      var shown = pairDraft ? pairDraft.ids : curIds;
       var sels = labels.map(function (lb, i) {
-        return h('select', { 'aria-label': lb, 'data-slot': i }, S.teams.map(function (t) { return h('option', { value: t.id, selected: curIds[i] === t.id }, t.name); }));
+        var sel = h('select', { 'aria-label': lb, 'data-slot': i }, S.teams.map(function (t) { return h('option', { value: t.id, selected: shown[i] === t.id }, t.name); }));
+        sel.addEventListener('change', function () { pairDraft = { base: base, ids: sels.map(function (x) { return Number(x.value); }) }; });
+        return sel;
       });
       var pr = h('div.row', h('label.l', '대진 변경'));
       labels.forEach(function (lb, i) { pr.appendChild(h('label', lb + ' ', sels[i])); });
@@ -492,6 +541,7 @@
         var ids = sels.map(function (s) { return Number(s.value); });
         if (ids.some(function (v, i) { return ids.indexOf(v) !== i; })) return msg('같은 팀을 두 자리에 넣을 수 없습니다.', true);
         if (!confirm('대진을 바꾸면 지금까지의 토너먼트 결과가 모두 지워집니다. 계속할까요?')) return;
+        pairDraft = null;
         mutate(function (S2) { if (S2.final) E.setPairing(ids); }, sig);
       }, 'danger', { 'data-act': 'pairing' }));
       tp.appendChild(pr);
@@ -559,25 +609,58 @@
         store.clearState(); msg('게임을 초기화했습니다'); render();
       }, 'danger', { 'data-act': 'game-reset' })));
 
-    var used = 0;
-    try { Object.keys(store.K).forEach(function (k) { used += (localStorage.getItem(store.K[k]) || '').length; }); } catch (e) { used = 0; }
-    main.appendChild(h('p.help', '브라우저 저장 공간 사용량: 약 ' + Math.round(used / 1024) + 'KB (브라우저 한도는 보통 5MB 안팎)'));
+    // 손상돼서 따로 남겨 둔 데이터(백업·제자리에 남은 원문). 있을 때만 보인다
+    var left = store.leftovers();
+    if (left.length) {
+      var lp = h('div.panel', { 'data-leftovers': '' }, h('h3', '손상된 데이터 백업'),
+        h('p.help', '저장 데이터가 손상되어 읽지 못했을 때 원문을 남겨 둔 것입니다. 게임에는 쓰이지 않지만 저장 공간을 차지합니다. 복구할 일이 없으면 지워 주세요.'));
+      left.forEach(function (x) {
+        lp.appendChild(h('div.row', h('label.l', x.name), h('span.tag', x.key + ' · 약 ' + Math.max(1, Math.round(x.size / 1024)) + 'KB'),
+          B(x.kind === 'bak' ? '백업 지우기' : '손상된 원문 지우기', function () {
+            if (!confirm(x.name + ' (' + x.key + ') 을(를) 지울까요? 되돌릴 수 없습니다.')) return;
+            if (store.removeLeftover(x.key)) msg('지웠습니다'); else msg('지우지 못했습니다.', true);
+            render();
+          }, 'danger sm', { 'data-act': 'leftover-del', 'data-key': x.key })));
+      });
+      main.appendChild(lp);
+    }
+    var used = store.usage(), bakSize = left.reduce(function (a, x) { return a + x.size; }, 0);
+    main.appendChild(h('p.help', { 'data-usage': '' }, '브라우저 저장 공간 사용량: 약 ' + Math.round(used / 1024) + 'KB' +
+      (bakSize ? ' (이 가운데 손상된 데이터(백업·원문) 약 ' + Math.round(bakSize / 1024) + 'KB)' : '') + ' · 브라우저 한도는 보통 5MB 안팎'));
   }
 
-  // 게임 창에서 바뀐 내용 반영. 입력 중이던 칸은 값과 포커스를 그대로 두고 나머지를 새로 그린다.
+  // 게임 창에서 바뀐 내용 반영. 입력 중이던 칸은 값과 포커스(커서 위치)를 그대로 두고 나머지를 새로 그린다.
   // (그 칸이 가리키던 대상이 사라졌으면 — 예: 미션이 넘어감 — 입력하던 값은 버린다)
-  window.addEventListener('storage', function (e) {
-    var K = store.K;
-    if (e.key !== null && e.key !== K.state && e.key !== K.bank && e.key !== K.config && e.key !== 'sl.notice.v1') return;
+  // 다시 그리는 동안 지워지는 칸의 blur 는 확정으로 치지 않는다(bindCommit 의 rendering 검사) — 치다 만 값이 저장되지 않는다.
+  function syncFromStorage() {
+    pendingSync = false;
     if (editor.open) return;
     var a = document.activeElement, keep = null;
-    if (a && /INPUT|TEXTAREA/.test(a.tagName) && main.contains(a) && a.getAttribute('data-k')) keep = { k: a.getAttribute('data-k'), v: a.value };
+    if (a && /INPUT|TEXTAREA/.test(a.tagName) && main.contains(a) && a.getAttribute('data-k')) {
+      keep = { k: a.getAttribute('data-k'), v: a.value, s: null, e: null };
+      try { keep.s = a.selectionStart; keep.e = a.selectionEnd; } catch (err) { /* 숫자 칸은 커서 위치를 알 수 없다 */ }
+    }
     render();
     if (!keep) return;
     var el = null;
     Array.prototype.forEach.call(main.querySelectorAll('[data-k]'), function (x) { if (x.getAttribute('data-k') === keep.k) el = x; });
-    if (el && !el.disabled) { el.value = keep.v; el.focus(); }
+    if (el && !el.disabled) {
+      el.value = keep.v; el.focus();
+      try { if (keep.s != null) el.setSelectionRange(keep.s, keep.e); } catch (err2) { /* 무시 */ }
+    }
     else msg('게임 화면이 다른 단계로 넘어가서 입력하던 값은 적용하지 않았습니다.', true);
+  }
+  window.addEventListener('storage', function (e) {
+    var K = store.K;
+    if (e.key !== null && e.key !== K.state && e.key !== K.bank && e.key !== K.config && e.key !== 'sl.notice.v1') return;
+    // 한글을 조합하는 중에는 그 칸을 다시 쓰지 않는다(조합이 깨진다). 조합이 끝나면 그때 반영한다
+    if (composing) { pendingSync = true; return; }
+    syncFromStorage();
+  });
+  document.addEventListener('compositionstart', function () { composing = true; });
+  document.addEventListener('compositionend', function () {
+    composing = false;
+    if (pendingSync) setTimeout(function () { if (!composing && pendingSync) syncFromStorage(); }, 0);
   });
 
   render();

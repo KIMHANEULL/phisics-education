@@ -53,7 +53,8 @@
   /* 스테이지 안(S1~S4)에서는 진행 상태를 통째로 찍어 두었다가 통째로 되돌린다
    * (2배 선언·공명 칩·판정·점수 반영 단계·미니게임 반영·클리어 보상까지 화면과 함께 돌아간다).
    * FINAL(대진표가 있는 동안)에서는 경기 결과를 건드리지 않도록 팀의 점수·능력·아이템만 되돌린다.
-   * 되돌리기 목록은 스테이지를 넘나들 때 비운다. */
+   * 되돌리기는 "지금 하는 미션 안"에서만: 미션이 바뀌거나 스테이지를 넘나들면 목록을 비운다
+   * (스테이지 클리어 보상은 마지막 미션 화면으로 돌아가므로 그 미션의 목록에 이어 붙는다). */
   function snapshot(st) {
     var o = {};
     Object.keys(st).forEach(function (k) { if (k !== 'undo') o[k] = st[k]; });
@@ -76,10 +77,12 @@
       var names = {};
       st.teams.forEach(function (t) { names[t.id] = t.name; }); // 팀 이름은 유지
       // 같은 상태 객체에 덮어쓴다(화면 코드가 쥐고 있는 SL.state 참조가 낡지 않게). undo 목록·저장 번호는 유지
-      var ns = u.full;
+      var ns = u.full, used = st.usedQ.slice();
       Object.keys(st).forEach(function (k) { if (k !== 'undo' && k !== 'rev') delete st[k]; });
       Object.keys(ns).forEach(function (k) { if (k !== 'undo' && k !== 'rev') st[k] = ns[k]; });
       st.teams.forEach(function (t) { if (names[t.id] != null) t.name = names[t.id]; });
+      // 그 사이 화면에 한 번이라도 나온 문항(문제 변경으로 들어온 것 포함)은 쓴 문항으로 남긴다
+      used.forEach(function (id) { if (st.usedQ.indexOf(id) < 0) st.usedQ.push(id); });
     } else {
       u.teams.forEach(function (o) {
         var t = E.team(o.id);
@@ -89,6 +92,38 @@
     return u.label;
   };
   E.clearUndo = function () { S().undo = []; };
+  /* 되돌리기를 누르기 전에 보여 줄 내용: 무엇의 직전으로 가는지, 그 뒤에 한 일 가운데 사라지는 것 */
+  E.undoPreview = function () {
+    var st = S(), u = st.undo[st.undo.length - 1];
+    if (!u) return null;
+    var lost = [], n = 0, byId = {};
+    function add(k, label) { if (k > 0) { n += k; lost.push(label + ' ' + k + '건'); } }
+    function diff(a, b) {
+      var k = 0, keys = {};
+      a = a || {}; b = b || {};
+      Object.keys(a).concat(Object.keys(b)).forEach(function (x) { keys[x] = 1; });
+      Object.keys(keys).forEach(function (x) { if (JSON.stringify(a[x] == null ? null : a[x]) !== JSON.stringify(b[x] == null ? null : b[x])) k++; });
+      return k;
+    }
+    ((u.full ? u.full.teams : u.teams) || []).forEach(function (t) { byId[t.id] = t; });
+    var sc = 0, ab = 0, it = 0;
+    st.teams.forEach(function (t) {
+      var o = byId[t.id];
+      if (!o) return;
+      if (o.score !== t.score) sc++;
+      if (o.abilityLeft !== t.abilityLeft) ab++;
+      if (JSON.stringify(o.items) !== JSON.stringify(t.items)) it++;
+    });
+    add(sc, '점수 변화'); add(ab, '능력 횟수 변화'); add(it, '아이템 변화');
+    if (u.full) {
+      var a = u.full.cur || {}, b = st.cur || {};
+      add(diff(a.mini && a.mini.results, b.mini && b.mini.results), '미니게임 기록');
+      var qa = a.q && a.q.cur, qb = b.q && b.q.cur;
+      if (a.q && b.q && b.q.idx > a.q.idx) add(b.q.idx - a.q.idx, '넘어간 문제');
+      else if (qa && qb && qa.id === qb.id) add(diff(qa.marks, qb.marks), '정답·오답 판정');
+    }
+    return { label: u.label, full: !!u.full, n: n, lost: lost };
+  };
 
   E.addScore = function (tid, delta) {
     var t = E.team(tid);
@@ -114,7 +149,21 @@
   };
 
   /* ── 스테이지 ── */
+  /* 지금의 화면·미션 위치. 화면 전환을 요청한 때와 실제로 바꾸는 때가 같은 자리인지 견줄 때 쓴다 */
+  E.where = function () {
+    var st = S(), c = st.cur, f = st.final;
+    return [st.screen, st.stageIdx, c ? c.stageId + ':' + c.mIdx : '-', f && f.cur ? f.cur : '-'].join('|');
+  };
+  /* 아래 "진행" 함수들은 모두 자기 화면·자기 미션 위치일 때만 움직인다.
+   * (버튼·키가 두 번 눌려 같은 요청이 거듭 와도 한 번만 넘어가게.) 움직였으면 true, 아니면 false */
   E.stageId = function () { return ORDER[S().stageIdx]; };
+  /* 지도 화면의 [입장] */
+  E.enterFromMap = function () {
+    var st = S();
+    if (st.screen !== 'map' || !st.teams.length) return false;
+    E.enterStage(ORDER[st.stageIdx]);
+    return true;
+  };
   E.enterStage = function (id) {
     var st = S(), C = cfg();
     st.stageIdx = ORDER.indexOf(id);
@@ -136,9 +185,10 @@
     st.undo = [];
   };
   E.afterIntro = function () {
-    var st = S();
-    if (st.cur.stageId === 'final') { if (!st.final) { E.convertItems(); E.buildBracket(); } st.screen = 'bracket'; }
-    else E.nextMission();
+    var st = S(), c = st.cur;
+    if (st.screen !== 'intro' || !c) return false;
+    if (c.stageId === 'final') { if (!st.final) { E.convertItems(); E.buildBracket(); } st.screen = 'bracket'; return true; }
+    return advance();
   };
   /* FINAL 에서는 아이템을 쓸 곳이 없다: 입장할 때(시드 계산 전) 남은 아이템을 조각으로 바꿔 준다 */
   E.convertItems = function () {
@@ -151,6 +201,7 @@
       t.items = [];
     });
     st.finalConv = { per: per, list: list, seen: false };
+    st.undo = []; // 바꾸기 전의 점수·아이템으로 되돌아가 대진표 안내와 어긋나는 일이 없게
   };
   E.mission = function () {
     var c = S().cur;
@@ -165,10 +216,12 @@
     });
   };
 
-  E.nextMission = function () {
+  /* 다음 미션으로(남은 미션이 없으면 스테이지 클리어). 위치 검사는 부르는 쪽(E.nextMission 등)이 한다 */
+  function advance() {
     var st = S(), c = st.cur;
+    if (c.mIdx + 1 >= c.missions.length) return doClear();
     c.mIdx++; c.q = null; c.mini = null;
-    if (c.mIdx >= c.missions.length) return E.clearStage();
+    st.undo = []; // 되돌리기는 지금 하는 미션 안에서만
     var m = c.missions[c.mIdx];
     if (m.type === 'quiz') {
       var ids = SL.shuffle(E.pool(m.stage)).slice(0, m.count).map(function (q) { return q.id; });
@@ -177,9 +230,18 @@
     } else {
       // 도전 순서: 현재 점수가 낮은 팀부터
       var order = st.teams.slice().sort(function (a, b) { return a.score - b.score || a.id - b.id; }).map(function (t) { return t.id; });
-      c.mini = { type: m.type, phase: 'card', turn: 0, order: order, results: {}, applied: null };
+      // round: 몇 번째 시도인지([다시 도전]마다 +1), pc: 이번 시도에 모든 팀이 함께 푸는 「도착 시각 예측」 문제 번호
+      c.mini = { type: m.type, phase: 'card', turn: 0, order: order, results: {}, applied: null, round: 0, pc: null };
     }
     st.screen = 'mission';
+    return true;
+  }
+  /* expect: 이 요청이 만들어진 때의 미션 번호. 지금과 다르면(이미 넘어갔으면) 아무것도 하지 않는다 */
+  E.nextMission = function (expect) {
+    var st = S(), c = st.cur;
+    if (st.screen !== 'mission' || !c) return false;
+    if (expect != null && c.mIdx !== expect) return false;
+    return advance();
   };
 
   /* ── 퀴즈 ── */
@@ -254,7 +316,10 @@
   E.qApply = function () {
     var st = S(), qc = st.cur.q.cur, d = E.qData(), C = cfg();
     if (!d || qc.phase !== 'reveal') return;
+    // 되돌린 뒤 다시 반영할 때는 방패를 처음부터 다시 묻도록, 방패 결정은 빼고 찍어 둔다
+    var decided = qc.shield; qc.shield = {};
     E.pushUndo('문제 점수 반영');
+    qc.shield = decided;
     var deltas = {}, gifts = [];
     st.teams.forEach(function (t) {
       var m = qc.marks[t.id], delta = 0, info = {};
@@ -274,11 +339,14 @@
     });
     qc.deltas = deltas; qc.gifts = gifts; qc.phase = 'scored';
   };
-  E.qNext = function () {
-    var q = S().cur.q;
+  /* expect: 이 요청이 만들어진 때의 문제 번호(q.idx). 지금과 다르면 아무것도 하지 않는다 */
+  E.qNext = function (expect) {
+    var st = S(), c = st.cur, q = c && c.q;
+    if (st.screen !== 'mission' || !q) return false;
+    if (expect != null && q.idx !== expect) return false;
     q.idx++;
-    if (q.idx >= q.ids.length) return E.nextMission();
-    if (!E.startQuestion()) return E.nextMission();
+    if (q.idx >= q.ids.length || !E.startQuestion()) return advance();
+    return true;
   };
 
   /* ── 능력 ── */
@@ -424,13 +492,33 @@
     rows.sort(function (a, b) { return (a.rank || 99) - (b.rank || 99) || a.tid - b.tid; });
     return rows;
   };
-  E.miniSet = function (tid, v, dq) {
-    var mini = S().cur.mini;
-    mini.results[tid] = { v: v, dq: !!dq };
+  /* extra: {note: 화면에 덧붙일 설명, t: 「도착 시각 예측」에서 누른 시각} */
+  E.miniSet = function (tid, v, dq, extra) {
+    var mini = S().cur.mini, r = { v: v, dq: !!dq };
+    if (extra && extra.note) r.note = String(extra.note);
+    if (extra && typeof extra.t === 'number' && isFinite(extra.t)) r.t = extra.t;
+    mini.results[tid] = r;
+  };
+  /* 기록도 실격도 없는 팀(점수 반영 전에 한 번 확인받는다) */
+  E.miniMissing = function () {
+    var c = S().cur, mini = c && c.mini;
+    if (!mini) return [];
+    return S().teams.filter(function (t) {
+      var r = mini.results[t.id] || {};
+      var isNum = typeof r.v === 'number' || (typeof r.v === 'string' && r.v.trim() !== '');
+      return !r.dq && !(isNum && isFinite(Number(r.v)) && Number(r.v) >= 0);
+    }).map(function (t) { return t.id; });
+  };
+  /* 모든 팀이 처음부터 다시 도전: 새 시도이므로 「도착 시각 예측」 문제도 새로 뽑는다 */
+  E.miniRestart = function () {
+    var c = S().cur, mini = c && c.mini;
+    if (!mini || mini.applied) return false;
+    mini.results = {}; mini.turn = 0; mini.phase = 'play'; mini.round = (mini.round || 0) + 1; mini.pc = null;
+    return true;
   };
   E.miniApply = function () {
-    var mini = S().cur.mini;
-    if (mini.applied) return;
+    var c = S().cur, mini = c && c.mini;
+    if (!mini || mini.applied) return;
     E.pushUndo('미니게임 점수 반영');
     var rows = E.miniRanking(mini.type, mini.results);
     rows.forEach(function (r) { if (r.pts) E.addScore(r.tid, r.pts); });
@@ -438,10 +526,11 @@
   };
 
   /* ── 스테이지 클리어 ── */
-  E.clearStage = function () {
+  function doClear() {
     var st = S(), c = st.cur;
-    if (!c || (st.screen === 'clear' && c.clear)) return; // 이미 클리어 화면이면 다시 주지 않는다
+    // 마지막 미션 화면 그대로 찍어 둔다(미션 번호를 넘기기 전에): 되돌리면 [미션 완료]·[다음으로] 버튼이 있는 화면으로 돌아간다
     E.pushUndo('스테이지 클리어 보상');
+    c.mIdx = c.missions.length;
     st.done[c.stageId] = true;
     var min = Math.min.apply(null, st.teams.map(function (t) { return t.score; }));
     var max = Math.max.apply(null, st.teams.map(function (t) { return t.score; }));
@@ -453,19 +542,28 @@
     c.clear = { gifts: gifts, before: E.ranks(c.startScores), after: E.ranks() };
     c.q = null; c.mini = null;
     st.screen = 'clear';
+    return true;
+  }
+  /* 교사: 남은 미션을 건너뛰고 스테이지 끝내기. 미션 화면에서만(이미 클리어 화면이면 다시 주지 않는다) */
+  E.clearStage = function () {
+    var st = S();
+    if (st.screen !== 'mission' || !st.cur) return false;
+    return doClear();
   };
   E.toMap = function () {
     var st = S();
+    if (st.screen !== 'clear' || !st.cur) return false;
     st.mapFrom = st.stageIdx;
     st.stageIdx = Math.min(ORDER.length - 1, st.stageIdx + 1);
     st.cur = null; st.screen = 'map'; st.undo = [];
+    return true;
   };
-  /* 교사: 미션 건너뛰기 */
-  E.skipMission = function () {
+  /* 교사: 미션 건너뛰기. expect 는 E.nextMission 과 같다 */
+  E.skipMission = function (expect) {
     var st = S();
     if (st.screen === 'intro') return E.afterIntro();
-    if (st.screen === 'mission') return E.nextMission();
-    return null;
+    if (st.screen === 'mission') return E.nextMission(expect);
+    return false;
   };
   /* 교사: 스테이지로 바로 이동(지도 화면으로) */
   E.jumpStage = function (id) {
@@ -486,7 +584,7 @@
   var MATCH_NAMES = { sf1: '준결승 1', sf2: '준결승 2', third: '3 · 4위전', final: '결승' };
   E.buildBracket = function () {
     var st = S(), seeds = E.sorted().map(function (t) { return t.id; }), n = seeds.length;
-    function mk(id, a, b) { return { id: id, name: MATCH_NAMES[id], a: a, b: b, wins: [0, 0], winner: null, log: [] }; }
+    function mk(id, a, b) { return { id: id, name: MATCH_NAMES[id], a: a, b: b, wins: [0, 0], winner: null, manual: false, log: [] }; }
     var f = { n: n, seeds: seeds, matches: {}, order: [], cur: null, round: null, ranking: null };
     if (n >= 4) {
       f.matches.sf1 = mk('sf1', seeds[0], seeds[3]);
@@ -506,7 +604,7 @@
     st.final = f;
   };
   function loserOf(m) { return m.winner == null ? null : (m.winner === m.a ? m.b : m.a); }
-  function resetMatch(m) { m.wins = [0, 0]; m.winner = null; m.log = []; }
+  function resetMatch(m) { m.wins = [0, 0]; m.winner = null; m.manual = false; m.log = []; }
   /* 준결승 결과를 결승·3/4위전 자리에 반영. 자리가 바뀌면 그 경기 결과는 지운다 */
   E.propagate = function () {
     var f = S().final, M = f.matches;
@@ -579,36 +677,64 @@
     if (st.usedQ.indexOf(r.qid) < 0) st.usedQ.push(r.qid);
   };
   E.startMatch = function (id) {
-    var st = S(), f = st.final;
+    var st = S(), f = st.final, m = f && f.matches[id];
+    if (st.screen !== 'bracket' || !m || m.winner != null || m.a == null || m.b == null) return false;
     f.cur = id;
     f.round = makeRound(SL.pick(E.duelKinds()));
     st.screen = 'match';
+    return true;
   };
   /* 종목 바꾸기: 다음 종목으로(퀴즈면 다른 문제) */
   E.changeRound = function (kind) {
     var f = S().final, kinds = E.duelKinds();
+    if (!f || !f.cur || !f.round || f.round.phase === 'won') return false;
     if (!kind) kind = kinds[(kinds.indexOf(f.round.kind) + 1) % kinds.length];
     f.round = makeRound(kind);
   };
   E.roundWin = function (side, note) {
     var st = S(), f = st.final, m = f.matches[f.cur], C = cfg();
-    if (!m || m.winner != null || (f.round && f.round.phase === 'won')) return;
+    if (!m || !f.round || m.winner != null || f.round.phase === 'won') return;
     m.wins[side]++;
     m.log.push({ kind: f.round.kind, side: side });
     f.round.phase = 'won'; f.round.won = side; f.round.note = note || '';
-    if (m.wins[side] >= C.winsNeeded) { m.winner = side === 0 ? m.a : m.b; E.propagate(); }
+    if (m.wins[side] >= C.winsNeeded) { m.winner = side === 0 ? m.a : m.b; m.manual = false; E.propagate(); }
   };
+  /* 판이 끝난 화면(승리 표시)에서만: 다음 판으로, 경기가 끝났으면 대진표로 */
   E.nextRound = function () {
-    var st = S(), f = st.final, m = f.matches[f.cur];
-    if (m.winner != null) { f.cur = null; f.round = null; st.screen = 'bracket'; return; }
+    var st = S(), f = st.final, m = f && f.cur ? f.matches[f.cur] : null;
+    if (st.screen !== 'match' || !m || !f.round || f.round.phase !== 'won') return false;
+    if (m.winner != null) { f.cur = null; f.round = null; st.screen = 'bracket'; return true; }
     f.round = makeRound(SL.pick(E.duelKinds()));
+    return true;
+  };
+  /* 경기 도중 n선승 설정이 낮아졌을 때: 이미 그 승수에 닿아 있는 경기는 바로 승자를 정한다(먼저 닿은 쪽) */
+  E.applyWinsNeeded = function () {
+    var st = S(), f = st.final, need = cfg().winsNeeded, changed = false;
+    if (!f) return false;
+    f.order.forEach(function (id) {
+      var m = f.matches[id];
+      if (m.winner != null || m.a == null || m.b == null) return;
+      if (m.wins[0] < need && m.wins[1] < need) return;
+      var w = [0, 0], side = -1;
+      for (var i = 0; i < m.log.length && side < 0; i++) { w[m.log[i].side]++; if (w[m.log[i].side] >= need) side = m.log[i].side; }
+      if (side < 0) { if (m.wins[0] === m.wins[1]) return; side = m.wins[0] > m.wins[1] ? 0 : 1; }
+      m.winner = side === 0 ? m.a : m.b; m.manual = false; changed = true;
+      if (f.cur === id && f.round) { f.round.phase = 'won'; f.round.won = side; f.round.note = '경기 방식이 ' + need + '선승으로 바뀌어 승리가 확정되었습니다'; }
+    });
+    if (changed) E.propagate();
+    return changed;
   };
   /* 교사: 경기 승자 직접 지정(null 이면 결과 지움) */
   E.setMatchWinner = function (id, tid) {
     var st = S(), f = st.final, m = f.matches[id];
     if (!m) return;
     if (tid == null) resetMatch(m);
-    else if (tid === m.a || tid === m.b) m.winner = tid;
+    else if (tid === m.a || tid === m.b) {
+      var side = tid === m.a ? 0 : 1;
+      m.winner = tid;
+      // 판 결과(●○)는 그대로 둔다. 실제 승수로 이긴 팀이 아니면 "교사 지정"으로 표시한다
+      m.manual = !(m.wins[side] >= cfg().winsNeeded && m.wins[side] > m.wins[1 - side]);
+    }
     else return;
     var changed = E.propagate();
     settle(changed.concat([id]));
@@ -650,10 +776,23 @@
   };
   E.toReveal = function () {
     var st = S();
+    if (st.screen !== 'bracket' || !st.final) return false;
     st.final.ranking = E.finalRanking();
     if (!st.final.ranking) return false;
     st.champ = st.final.ranking[0];
     st.done.final = true; st.dlg = 0; st.screen = 'reveal'; st.revealed = false;
+    return true;
+  };
+  E.toEnding = function () {
+    var st = S();
+    if (st.screen !== 'reveal') return false;
+    st.screen = 'ending'; st.dlg = 0;
+    return true;
+  };
+  E.toResults = function () {
+    var st = S();
+    if (st.screen !== 'ending') return false;
+    st.screen = 'results';
     return true;
   };
 

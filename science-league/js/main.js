@@ -2,13 +2,14 @@
 (function () {
   var SL = window.SL, E = SL.engine, ui = SL.ui;
 
-  SL.state = SL.store.loadState() || E.newState();
+  SL.state = SL.store.loadState();
+  if (!SL.state) {
+    // 저장된 게임이 없거나 읽지 못했다. 손상된 원문이 제자리에 남아 있을 수 있으므로 저장 번호는 그보다 크게 잡는다(새 저장이 "낡은 것"으로 버려지지 않게)
+    SL.state = E.newState(); SL.state.rev = Math.max(0, SL.store.storedRev());
+  }
   SL.atTitle = true; // 열 때는 항상 타이틀(첫 터치로 소리를 켜기 위해). [이어 하기]로 복귀
-  // 문제 타이머가 돌던 중에 닫혔다면: 마지막으로 저장된 시각의 남은 시간에서 일시정지로 복귀
-  (function () {
-    var S = SL.state, qc = S.cur && S.cur.q && S.cur.q.cur;
-    if (qc && qc.phase === 'run' && !qc.paused) { qc.paused = true; qc.left = Math.max(0, qc.endsAt - (S.at || Date.now())); }
-  })();
+  // 문제 타이머가 돌던 중에 닫혔다면: 마지막으로 적어 둔 남은 시간에서 일시정지로 복귀
+  SL.store.pauseTimer(SL.state);
 
   /* ── 게임 창은 하나만: 저장 권한을 가진 창을 localStorage 잠금 키로 표시한다 ──
    * 두 창이 같은 진행 상태를 번갈아 저장하면 서로를 끝없이 다시 그리게 된다.
@@ -25,7 +26,9 @@
     var close = SL.h('button.btn.ghost', { type: 'button', 'data-act': 'lock-close' }, '이 창 닫기');
     take.addEventListener('click', function () {
       var s = SL.store.loadState();
-      SL.state = s || E.newState();
+      if (!s) { s = E.newState(); s.rev = Math.max(0, SL.store.storedRev()); }
+      SL.store.pauseTimer(s); // 먼저 창에서 돌던 문제 타이머는 새로고침 때처럼 일시정지로 이어받는다
+      SL.state = s;
       claim(); ui.closeModal(); SL.hud.reset(); SL.atTitle = true; SL.render();
     });
     close.addEventListener('click', function () {
@@ -37,8 +40,15 @@
       SL.h('p', '먼저 열어 둔 창을 계속 쓰려면 이 창을 닫고, 이 창으로 옮겨 오려면 [이어받기]를 누르세요(먼저 창은 멈춥니다).'),
       SL.h('div.lw-btns', close, take), note));
   }
-  function claim() { SL.store.readonly = false; beat(); lockBox(false); }
-  function demote() { if (SL.store.readonly) return; SL.store.readonly = true; ui.toggleTeacher(false); lockBox(true); }
+  function claim() { SL.store.readonly = false; SL.audio.wake(); beat(); lockBox(false); }
+  /* 이 창이 물러난다: 저장을 멈추고, 돌던 타이머·효과음·배경음악도 모두 멈춘다(화면은 그 순간 그대로 선다) */
+  function demote() {
+    if (SL.store.readonly) return;
+    SL.store.saveTick(SL.state.cur && SL.state.cur.q && SL.state.cur.q.cur); // 이어받는 창이 지금의 남은 시간에서 시작하게
+    SL.store.readonly = true;
+    ui.toggleTeacher(false); ui.closeModal(); ui.halt(); SL.audio.halt();
+    lockBox(true);
+  }
   (function () {
     var l = readLock();
     if (l && l.id !== myId && Date.now() - l.t < FRESH) demote(); else claim();
@@ -49,6 +59,8 @@
     if (l && l.id !== myId && Date.now() - l.t < FRESH) demote(); else beat();
   }, 1500);
   window.addEventListener('pagehide', function () {
+    // 문제 타이머가 돌고 있으면 지금의 남은 시간을 적어 둔다(다시 열면 여기서 일시정지로 돌아온다)
+    try { SL.store.saveTick(SL.state.cur && SL.state.cur.q && SL.state.cur.q.cur); } catch (e) { /* 무시 */ }
     var l = readLock();
     if (!SL.store.readonly && l && l.id === myId) { try { localStorage.removeItem(LOCK); } catch (e) { /* 무시 */ } }
   });
@@ -73,6 +85,8 @@
   document.addEventListener('keydown', function (e) {
     var tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (SL.store.readonly) return; // 물러난 창은 키보드로도 움직이지 않는다
+    if (e.repeat) return; // 키를 누르고 있어 거듭 들어오는 입력은 한 번으로 친다
     var modalOpen = document.getElementById('overlay').className === 'show';
     if (e.key === 'Escape') { if (modalOpen) ui.closeModal(); else ui.toggleTeacher(false); return; }
     if (modalOpen) return;
@@ -81,8 +95,11 @@
     if (e.key === ' ' || e.key === 'Enter') {
       // 스페이스/엔터 = 화면의 주 버튼(리모컨·키보드 진행용)
       if (tag === 'BUTTON') return;
+      e.preventDefault();
+      if (SL.busy()) return; // 화면 전환 중에 한 번 더 눌린 것은 버린다(다음 화면의 버튼까지 누르지 않게)
       var p = document.querySelector('#screen [data-primary]');
-      if (p && !p.disabled) { e.preventDefault(); p.click(); }
+      // 아직 누를 수 없는 버튼(지도에서 말이 움직이는 동안 등)은 키보드로도 누르지 않는다
+      if (p && !p.disabled && getComputedStyle(p).pointerEvents !== 'none') p.click();
     }
   });
 
@@ -102,12 +119,14 @@
     if (SL.store.readonly) return;
     if (e.key === K.state || e.key === null) {
       var s = SL.store.loadState();
-      if (!s) { SL.state = E.newState(); SL.atTitle = true; SL.hud.reset(); }
+      if (!s) { SL.state = E.newState(); SL.state.rev = Math.max(0, SL.store.storedRev()); SL.atTitle = true; SL.hud.reset(); }
       else SL.state = s;
       ui.closeModal();
-      SL.render();
+      SL.render(); // 미니게임·맞대결이 달리는 중이면 그 판은 그대로 두고 점수판만 새로 그린다(ui.hold)
     } else if (e.key === K.bank || e.key === K.config) {
       var S = SL.state, playing = S.screen === 'mission' && S.cur && S.cur.mini && S.cur.mini.phase === 'play';
+      // n선승 설정이 낮아져 이미 그 승수에 닿은 경기가 있으면 바로 승자를 정한다
+      if (e.key === K.config && S.final && E.applyWinsNeeded()) { SL.save(); SL.render(); return; }
       if (!playing && S.screen !== 'match') SL.render();
     }
   });

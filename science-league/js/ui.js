@@ -35,7 +35,14 @@
     requestAnimationFrame(loop); rafs.push(o); return o;
   };
   ui.onCleanup = function (fn) { cleanups.push(fn); };
+  /* 진행 중인 판 지키기: 미니게임·맞대결이 달리는 동안(시계가 가는 중, 공이 움직이는 중) 밖에서 온 다시 그리기
+   * (교사 메뉴의 점수 ±, 관리 화면의 변경)가 그 판을 끊지 않게 한다. stillSame() 이 true 인 동안은 HUD·교사 메뉴만 새로 그린다. */
+  var hold = null;
+  ui.hold = function (stillSame) { hold = stillSame; };
+  ui.release = function () { hold = null; };
+  ui.halt = function () { cleanup(); }; // 이 창이 물러날 때: 타이머·애니메이션을 모두 멈춘다
   function cleanup() {
+    hold = null;
     timers.forEach(function (id) { clearTimeout(id); clearInterval(id); }); timers = [];
     rafs.forEach(function (o) { o.on = false; }); rafs = [];
     cleanups.forEach(function (fn) { try { fn(); } catch (e) { /* 정리 중 오류는 무시 */ } }); cleanups = [];
@@ -61,7 +68,20 @@
     if (th === 'arena' || th === 'dark' || !th) return 'core';
     return th;
   };
+  function sideRender(name) {
+    try { if (HUD_SCREENS[name]) hud.render(); }
+    catch (err2) { console.error(err2); $('hud').style.display = 'none'; ui.toast('팀 점수판을 그리지 못했습니다 — 교사 메뉴(T)에서 점수·아이템을 확인해 주세요'); }
+    if (teacherOpen) {
+      try { renderTeacher(); }
+      catch (err3) { console.error(err3); teacherOpen = false; $('teacher').className = ''; $('teacher').innerHTML = ''; ui.toast('교사 메뉴를 그리지 못해 닫았습니다 — 관리 화면(admin.html)을 써 주세요'); }
+    }
+  }
   SL.render = function () {
+    if (hold) {
+      var keep = false;
+      try { keep = !SL.atTitle && !!hold(); } catch (e) { keep = false; }
+      if (keep) { sideRender(SL.screenName()); return; } // 달리는 판은 그대로 두고 점수판만 새로
+    }
     cleanup();
     var name = SL.screenName(), root = $('screen');
     if (name !== 'mission' && name !== 'match') ui.closeZoom();
@@ -86,17 +106,13 @@
     if (sig !== lastSig) { if (lastSig !== '') switchedAt = performance.now(); lastSig = sig; } // 맨 처음 그릴 때는 막지 않는다
     $('hud').style.display = HUD_SCREENS[name] ? '' : 'none';
     $('gear').style.display = (name === 'title') ? 'none' : '';
-    try { if (HUD_SCREENS[name]) hud.render(); }
-    catch (err2) { console.error(err2); $('hud').style.display = 'none'; }
-    if (teacherOpen) {
-      try { renderTeacher(); }
-      catch (err3) { console.error(err3); teacherOpen = false; $('teacher').className = ''; $('teacher').innerHTML = ''; }
-    }
+    sideRender(name);
   };
   /* 오류 화면: 교사 메뉴에 기대지 않고 스스로 빠져나갈 수 있는 버튼을 둔다 */
+  var crashAt = {}; // 같은 자리에서 오류가 난 횟수([타이틀로]→[이어 하기]로 되돌아온 경우를 알려 주려고)
   function crashBox(err) {
-    function act(label, fn) {
-      var b = h('button.btn.blue', { type: 'button', html: label });
+    function act(label, fn, attrs) {
+      var b = h('button.btn.blue', Object.assign({ type: 'button', html: label }, attrs || {}));
       b.addEventListener('click', function () {
         try { fn(); SL.state = SL.store.fixState(SL.state); }
         catch (e) { console.error(e); SL.atTitle = true; }
@@ -104,19 +120,28 @@
       });
       return b;
     }
-    var S = SL.state, btns = h('div.crash-btns');
-    if (S && Array.isArray(S.undo) && S.undo.length) btns.appendChild(act('↩ 직전 상태로 되돌리기', function () { E.undo(); }));
+    var S = SL.state, btns = h('div.crash-btns'), key = '', again = false, undoNote = null;
+    try { key = E.where(); crashAt[key] = (crashAt[key] || 0) + 1; again = crashAt[key] > 1; } catch (e) { key = ''; }
+    // FINAL 에서의 되돌리기는 팀 점수만 바꾸고 화면은 그대로라 이 오류에서 빠져나오지 못한다 → 버튼을 두지 않는다
+    var inFinal = !!(S && (S.final || (S.cur && S.cur.stageId === 'final')));
+    var last = S && Array.isArray(S.undo) && S.undo.length ? S.undo[S.undo.length - 1] : null;
+    if (last && last.full && !inFinal) {
+      btns.appendChild(act('↩ 직전 「' + SL.esc(last.label) + '」을(를) 취소합니다', function () { E.undo(); }, { 'data-act': 'crash-undo' }));
+      undoNote = h('p', '[↩ …취소합니다]는 그 일을 하기 직전의 화면과 점수로 돌아갑니다(그 뒤에 한 기록·판정은 사라집니다). 나머지 버튼은 점수를 바꾸지 않습니다.');
+    }
     if (S && Array.isArray(S.teams) && S.teams.length) {
-      btns.appendChild(act('지도로', function () { var s = SL.state; s.cur = null; s.screen = 'map'; s.mapFrom = s.stageIdx; }));
+      btns.appendChild(act('지도로', function () { var s = SL.state; s.cur = null; s.screen = 'map'; s.mapFrom = s.stageIdx; }, { 'data-act': 'crash-map' }));
       if (S.final || S.stageIdx === E.ORDER.length - 1) btns.appendChild(act('대진표로', function () {
         var s = SL.state; s.stageIdx = E.ORDER.length - 1; s.cur = null;
         if (s.final) { s.final.cur = null; s.final.round = null; }
         s.screen = 'bracket';
-      }));
+      }, { 'data-act': 'crash-bracket' }));
     }
-    btns.appendChild(act('타이틀로', function () { SL.atTitle = true; }));
+    btns.appendChild(act('타이틀로', function () { SL.atTitle = true; }, { 'data-act': 'crash-title' }));
     return h('div.crash', { 'data-crash': '' }, h('h2', '화면을 그리다 문제가 생겼습니다'), h('p', String(err && err.message || err)),
-      h('p', '아래 버튼으로 바로 이어갈 수 있습니다. 점수는 그대로입니다.'), btns);
+      h('p', '아래 버튼으로 바로 이어갈 수 있습니다.' + (undoNote ? '' : ' 점수는 그대로입니다.')), undoNote,
+      again ? h('p', { 'data-crash-again': '' }, '같은 화면에서 오류가 또 났습니다. [타이틀로] → [이어 하기]는 이 화면으로 다시 돌아오기 때문에 풀리지 않습니다. [지도로]' + (inFinal ? '나 [대진표로]' : '') + '를 눌러 이 화면을 벗어나 주세요.') : null,
+      btns);
   }
   var adopting = false;
   SL.save = function (opts) {
@@ -145,24 +170,37 @@
     var w = $('savewarn');
     if (w) w.className = r.ok ? '' : 'show';
   };
-  /* 와이프 전환과 함께 상태 바꾸기. 전환 도중에 온 요청은 마지막 것 하나를 기억했다가 이어서 한다 */
+  /* 지금의 화면·미션 위치(타이틀 포함) */
+  SL.where = function () { return (SL.atTitle ? 'T|' : 'G|') + E.where(); };
+  /* 와이프 전환과 함께 상태 바꾸기.
+   * - 요청한 때의 위치를 기억해 두었다가, 실제로 바꾸기 직전에 위치가 달라져 있으면 바꾸지 않는다(다시 그리기만 한다).
+   * - 전환 도중에 온 요청은 버린다(같은 버튼·키가 두 번 눌린 것). 대화가 끝났다는 요청(opts.queue)만 하나 기억했다가
+   *   전환 뒤에 이어서 한다 — 버리면 그 대화 화면이 멈춘 채 남기 때문. 이것도 위치가 달라졌으면 버린다.
+   * 받아들였으면 true, 버렸으면 false */
   var wiping = false, queued = null;
-  SL.go = function (mut) {
-    if (wiping) { queued = mut; return; }
+  SL.busy = function () { return wiping; };
+  SL.go = function (mut, opts) {
+    var at = SL.where();
+    if (wiping) {
+      if (opts && opts.queue) { queued = { mut: mut, at: at }; return true; }
+      return false;
+    }
     var w = $('wipe');
     wiping = true;
     SL.audio.sfx('whoosh');
     w.className = 'in';
     setTimeout(function () {
-      try { mut(); SL.save(); SL.render(); }
+      try { if (SL.where() === at) mut(); SL.save(); SL.render(); }
       finally {
         w.className = 'out';
         setTimeout(function () {
           w.className = ''; wiping = false;
-          if (queued) { var q = queued; queued = null; SL.go(q); }
+          var q = queued; queued = null;
+          if (q && SL.where() === q.at) SL.go(q.mut);
         }, 380);
       }
     }, 380);
+    return true;
   };
 
   /* ── 버튼 ── */
@@ -197,12 +235,20 @@
   /* opts: {title, body(노드/문자열), cls, buttons:[{label, cls, fn, keep}]} */
   ui.modal = function (opts) {
     var ov = $('overlay');
+    function whereNow() { try { return SL.where(); } catch (e) { return null; } }
+    var at = whereNow();
     var box = h('div.modal', { class: opts.cls || '' });
     if (opts.title) box.appendChild(h('div.modal-title', { html: opts.title }));
     if (opts.body) box.appendChild(typeof opts.body === 'string' ? h('div.modal-body', { html: opts.body }) : h('div.modal-body', opts.body));
     var row = h('div.modal-btns');
     (opts.buttons || [{ label: '확인' }]).forEach(function (b) {
-      var el = ui.btn(b.label, b.cls || '', function () { if (!b.keep) ui.closeModal(); b.fn && b.fn(); }, b.attrs);
+      var el = ui.btn(b.label, b.cls || '', function () {
+        if (!b.keep) ui.closeModal();
+        if (!b.fn) return;
+        // 창이 떠 있는 사이 게임이 다른 화면·미션으로 넘어갔으면(관리 화면에서 바꾼 경우 등) 실행하지 않는다
+        if (at !== null && whereNow() !== at) { ui.closeModal(); ui.toast('화면이 바뀌어 실행하지 않았습니다'); return; }
+        b.fn();
+      }, b.attrs);
       if (b.disabled) el.disabled = true;
       row.appendChild(el);
     });
@@ -362,7 +408,7 @@
     var t0 = performance.now(), dur = 900, token = (counting[tid] = {});
     shown[tid] = to;
     var p = ui.pos(plate), diff = to - from;
-    fx.floatText(p.x, p.y - 110, (diff > 0 ? '+' : '') + diff, diff > 0 ? 'plus' : 'minus');
+    fx.floatText(p.x, p.y - 110, SL.signed(diff), diff > 0 ? 'plus' : 'minus');
     if (diff > 0) { SL.audio.sfx('coin'); fx.burst(p.x, p.y - 40, ['#fde047', '#fff', '#67e8f9'], 14); }
     plate.classList.add(diff > 0 ? 'gain' : 'lose');
     (function step(now) {
@@ -525,10 +571,26 @@
       tbtn('⛶ 전체화면', function () { ui.fullscreen(); }, 'wide')));
     var last = S.undo[S.undo.length - 1];
     body.appendChild(h('div.t-row',
-      tbtn('↩ 되돌리기' + (last ? ' — ' + SL.esc(last.label) : ''), function () {
-        var label = E.undo();
-        if (!label) return ui.toast('되돌릴 것이 없습니다');
-        ui.toast('되돌렸습니다: ' + label); SL.commit();
+      tbtn('↩ 되돌리기' + (last ? ' — 「' + SL.esc(last.label) + '」 직전으로' : ''), function () {
+        var pv = E.undoPreview();
+        if (!pv) return ui.toast('되돌릴 것이 없습니다');
+        var at = SL.where(), depth = SL.state.undo.length;
+        ui.modal({
+          cls: 'undo-ask', title: '「' + SL.esc(pv.label) + '」 직전으로 돌아갑니다',
+          body: '<p>' + (pv.full ? '화면도 그 시점으로 돌아갑니다. ' : '팀의 점수·능력·아이템만 그때 값으로 돌아갑니다(화면과 경기 결과는 그대로). ') +
+            (pv.n ? '그 뒤에 한 기록·판정 <b>' + pv.n + '건</b>은 사라집니다.' : '그 뒤에 달라진 기록은 없습니다.') + '</p>' +
+            (pv.lost.length ? '<p class="when">사라지는 것: ' + SL.esc(pv.lost.join(' · ')) + '</p>' : '') +
+            '<p class="when">되돌리기는 지금 하는 미션 안에서만 됩니다.</p>',
+          buttons: [{ label: '취소', cls: 'ghost' }, {
+            label: '되돌리기', cls: 'gold', attrs: { 'data-yes': true, 'data-act': 'undo-yes' }, fn: function () {
+              // 확인창이 떠 있는 사이 다른 단계로 넘어갔으면 엉뚱한 것을 되돌리지 않는다
+              if (SL.where() !== at || SL.state.undo.length !== depth) return ui.toast('그 사이 화면이 바뀌어 되돌리지 않았습니다');
+              var label = E.undo();
+              if (!label) return ui.toast('되돌릴 것이 없습니다');
+              ui.toast('되돌렸습니다: ' + label + ' 직전'); SL.commit();
+            }
+          }]
+        });
       }, 'wide undo' + (last ? '' : ' off'))));
 
     if (S.teams.length) {
@@ -539,7 +601,7 @@
         row.appendChild(h('div.t-name', h('b', t.name), h('span.t-score', '◆ ' + t.score)));
         var sc = h('div.t-btns');
         [-50, -10, 10, 50].forEach(function (d) {
-          sc.appendChild(tbtn((d > 0 ? '+' : '') + d, function () { E.pushUndo('점수 수동 조정'); E.addScore(t.id, d); SL.commit(); }, d > 0 ? 'plus' : 'minus'));
+          sc.appendChild(tbtn(SL.signed(d), function () { E.pushUndo('점수 수동 조정'); E.addScore(t.id, d); SL.commit(); }, d > 0 ? 'plus' : 'minus'));
         });
         row.appendChild(sc);
         var ab = h('div.t-btns', h('span.t-label', c.ability.icon + ' 능력 ' + t.abilityLeft));
@@ -562,8 +624,9 @@
       var prog = h('div.t-row');
       if (S.screen === 'mission' || S.screen === 'intro') {
         prog.appendChild(tbtn('⏭ 이 미션 건너뛰기', function () {
+          var mi = S.cur ? S.cur.mIdx : null;
           ui.toggleTeacher(false);
-          SL.go(function () { E.skipMission(); });
+          SL.go(function () { E.skipMission(mi); });
         }, 'wide'));
       }
       if (S.screen === 'mission' && S.cur && S.cur.mini && S.cur.mini.phase !== 'done') {
@@ -590,7 +653,7 @@
           var m = S.final.matches[mid], row = h('div.t-row.match', { 'data-match': mid }, h('span.t-label', m.name));
           [m.a, m.b].forEach(function (tid) {
             if (tid == null) { row.appendChild(h('span.t-tbd', '미정')); return; }
-            row.appendChild(tbtn(SL.esc(E.team(tid).name), function () { E.setMatchWinner(mid, tid); SL.commit(); }, m.winner === tid ? 'cur' : ''));
+            row.appendChild(tbtn(SL.esc(E.team(tid).name) + (m.winner === tid ? (m.manual ? ' ✓ 교사 지정' : ' ✓ 승') : ''), function () { E.setMatchWinner(mid, tid); SL.commit(); }, m.winner === tid ? 'cur' : ''));
           });
           row.appendChild(tbtn('지움', function () { E.setMatchWinner(mid, null); SL.commit(); }));
           body.appendChild(row);

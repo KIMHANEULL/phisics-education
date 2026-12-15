@@ -60,7 +60,7 @@
     SL.dialog(root, story.prologue, {
       start: S.dlg, cast: ['arche'].concat(CHAR_IDS), cls: 'pro',
       onIndex: function (i) { S.dlg = i; SL.save(); },
-      onDone: function () { SL.go(function () { SL.state.screen = 'setup'; SL.state.dlg = 0; }); }
+      onDone: function () { SL.go(function () { var s = SL.state; if (s.screen === 'prologue') { s.screen = 'setup'; s.dlg = 0; } }, { queue: true }); }
     });
   };
 
@@ -132,8 +132,9 @@
     var go = ui.btn('출발! ▶', 'gold huge', function () {
       if (!ready()) return;
       var list = d.teams.slice(0, d.n).map(function (t) { return { name: t.name.trim().slice(0, 8), char: t.char }; });
-      draft = null;
       SL.go(function () {
+        if (SL.state.screen !== 'setup') return;
+        draft = null;
         E.createTeams(list);
         SL.hud.reset();
         SL.state.stageIdx = 0; SL.state.mapFrom = -1; SL.state.screen = 'map';
@@ -283,7 +284,7 @@
     var target = lens[cur + 1], startLen = lens[SL.clamp(from + 1, 0, pts.length - 1)];
     var stage = story.stages[E.ORDER[cur]];
     var enter = ui.btn('▶ ' + stage.name + ' 입장', 'gold huge map-enter', function () {
-      SL.go(function () { E.enterStage(E.ORDER[cur]); });
+      SL.go(function () { E.enterFromMap(); });
     }, { 'data-act': 'enter', 'data-primary': true });
     var panel = h('div.map-panel', h('div', h('small', stage.no + ' · ' + stage.mission), h('b', stage.name), h('p', stage.blurb)), enter);
     root.appendChild(panel);
@@ -319,7 +320,7 @@
     SL.dialog(root, story.stageIntro[sid] || [], {
       start: S.dlg,
       onIndex: function (i) { S.dlg = i; SL.save(); },
-      onDone: function () { SL.go(function () { E.afterIntro(); }); }
+      onDone: function () { SL.go(function () { E.afterIntro(); }, { queue: true }); }
     });
   };
 
@@ -333,7 +334,7 @@
       var move = before > after ? h('span.mv.up', '▲' + (before - after)) : before < after ? h('span.mv.down', '▼' + (after - before)) : h('span.mv.same', '–');
       rows.appendChild(h('div.cr-row', { style: '--c:' + cc.color + ';--d:' + cc.dark + ';animation-delay:' + (0.3 + i * 0.15) + 's' },
         h('span.cr-rank', String(after)), h('div.cr-pic', ui.charImg(t.char)), h('b.cr-name', t.name), move,
-        h('span.cr-gain', (gained >= 0 ? '+' : '') + gained), h('span.cr-score', h('i.gem'), String(t.score))));
+        h('span.cr-gain', gained === 0 ? '+0' : SL.signed(gained)), h('span.cr-score', h('i.gem'), String(t.score))));
     });
     var gifts = h('div.clear-gifts');
     if (c.clear.gifts.length) {

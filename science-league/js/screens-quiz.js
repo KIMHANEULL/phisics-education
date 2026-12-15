@@ -44,6 +44,7 @@
 
   function quiz(root) {
     var S = SL.state, c = S.cur, q = c.q, m = E.mission();
+    var mi = c.mIdx, qi = q.idx; // 이 화면이 그려진 때의 미션·문제 번호(버튼이 두 번 눌려도 한 번만 넘어가게)
     if (q.phase === 'card') {
       var n = q.ids.length;
       return SL.missionCard(root, {
@@ -52,17 +53,17 @@
           (n < m.count ? '준비된 문제가 ' + n + '개뿐이라 ' + n + '문제만 진행합니다.' : null),
         buttons: [n ? ui.btn('미션 시작 ▶', 'gold huge', function () {
           SL.audio.sfx('start');
-          if (!E.startQuestion()) { SL.go(function () { E.nextMission(); }); return; }
+          if (!E.startQuestion()) { SL.go(function () { E.nextMission(mi); }); return; }
           SL.commit();
         }, { 'data-act': 'mission-start', 'data-primary': true }) :
-          ui.btn('다음으로 ▶', 'gold huge', function () { SL.go(function () { E.nextMission(); }); }, { 'data-act': 'mission-skip', 'data-primary': true })]
+          ui.btn('다음으로 ▶', 'gold huge', function () { SL.go(function () { E.nextMission(mi); }); }, { 'data-act': 'mission-skip', 'data-primary': true })]
       });
     }
     var d = E.qData(), qc = q.cur;
     if (!d || !qc) {
       // 진행 중에 문항이 지워진 경우
       root.appendChild(h('div.mission-card-wrap', h('div.mcard', h('div.mc-name', '문제를 찾을 수 없습니다'),
-        h('div.mc-btns', ui.btn('다음으로 ▶', 'gold huge', function () { E.qNext(); SL.commit(); }, { 'data-act': 'q-next', 'data-primary': true })))));
+        h('div.mc-btns', ui.btn('다음으로 ▶', 'gold huge', function () { E.qNext(qi); SL.commit(); }, { 'data-act': 'q-next', 'data-primary': true })))));
       return;
     }
     var before = qc.phase === 'read' || qc.phase === 'run' || qc.phase === 'timeup';
@@ -176,6 +177,9 @@
         }
         if (!qc.paused && left <= 0) { E.qTimeup(); SL.audio.sfx('timeup'); fx.flash('red'); SL.commit(); }
       };
+      // 남은 시간을 2초마다 적어 둔다: 도중에 새로고침해도 처음 시간으로 돌아가지 않는다
+      SL.store.saveTick(qc);
+      ui.every(function () { SL.store.saveTick(qc); }, 2000);
       // 첫 검사는 다음 틱에: 그리는 도중에 시간 종료 → 다시 그리기가 겹치지 않게
       paint(Math.max(0, qc.paused ? qc.left : qc.endsAt - Date.now()), qc.paused ? '일시정지' : '남은 시간');
       ui.later(tick, 0); ui.every(tick, 100);
@@ -195,8 +199,8 @@
       paint(0, '');
       var last = q.idx + 1 >= q.ids.length;
       actions.appendChild(ui.btn(last ? '미션 완료 ▶' : '다음 문제 ▶', 'gold huge', function () {
-        if (last) SL.go(function () { E.qNext(); });
-        else { E.qNext(); SL.audio.sfx('whoosh'); SL.commit(); }
+        if (last) SL.go(function () { E.qNext(qi); });
+        else if (E.qNext(qi)) { SL.audio.sfx('whoosh'); SL.commit(); }
       }, { 'data-act': 'q-next', 'data-primary': true }));
     }
 

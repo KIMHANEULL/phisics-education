@@ -20,6 +20,7 @@
   }
   /* 첫 사용자 입력에서 호출 */
   A.unlock = function () {
+    if (A.halted) return; // 물러난 창은 소리를 내지 않는다
     if (!ensure()) return;
     var again = function () { if (A.want && A.want !== A.theme) A.bgm(A.want); };
     if (A.ctx.state === 'suspended') { var p = A.ctx.resume(); if (p && p.then) p.then(again, function () {}); }
@@ -144,5 +145,17 @@
     timer = setInterval(schedule, 100);
   };
 
+  /* 이 창이 물러날 때: 배경음악과 남은 효과음을 모두 멈춘다. 다시 이어받을 때(A.wake)까지 켜지지 않는다 */
+  A.halt = function () {
+    A.halted = true; A.want = null; A.theme = null;
+    if (timer) { clearInterval(timer); timer = null; }
+    try { if (A.master) A.master.gain.value = 0; if (A.ctx && A.ctx.state === 'running') A.ctx.suspend(); } catch (e) { /* 무시 */ }
+  };
+  A.wake = function () {
+    if (!A.halted) return;
+    A.halted = false;
+    try { if (A.master) A.master.gain.value = A.muted ? 0 : 1; } catch (e) { /* 무시 */ }
+    A.unlock();
+  };
   SL.audio = A;
 })();

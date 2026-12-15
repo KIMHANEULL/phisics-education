@@ -2,6 +2,7 @@
 (function () {
   var SL = window.SL;
   var K = { state: 'sl.state.v1', config: 'sl.config.v1', bank: 'sl.bank.v1', sound: 'sl.sound.v1' };
+  var TICK = 'sl.tick.v1'; // 문제 타이머의 남은 시간(몇 초마다 덮어쓴다. 진행 상태와 따로 두어 관리 화면을 깨우지 않는다)
   var NOTICE = 'sl.notice.v1', PROBE = 'sl.probe', RESERVE = 300 * 1024; // 은행 저장 뒤에도 진행 저장용으로 남겨 둘 여유(글자 수)
   var store = { K: K, LOCK: 'sl.lock.v1', readonly: false };
   var KEY_NAMES = {};
@@ -10,20 +11,64 @@
   function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
   function num(x, min) { return typeof x === 'number' && isFinite(x) && x >= (min == null ? 0 : min); }
 
-  /* 손상된 저장 데이터: 원문을 *.bak 키에 남기고 지운 뒤, 알림 목록에 적어 둔다(조용히 초기화하지 않는다) */
-  function quarantine(key, raw, why) {
-    try { localStorage.setItem(key + '.bak', raw); } catch (e) { /* 백업할 공간이 없어도 알림은 남긴다 */ }
-    try { localStorage.removeItem(key); } catch (e) { /* 무시 */ }
-    var list = store.notices();
-    list.push({ key: key, name: KEY_NAMES[key] || key, why: why, at: Date.now() });
+  /* 알림 목록(최근 5건). 같은 내용을 거듭 쌓지 않는다 */
+  function addNotice(n) {
+    var list = store.notices(), text = store.noticeText(n);
+    if (list.some(function (x) { return x.key === n.key && store.noticeText(x) === text; })) return;
+    n.at = Date.now();
+    list.push(n);
     try { localStorage.setItem(NOTICE, JSON.stringify(list.slice(-5))); } catch (e) { /* 무시 */ }
+  }
+  function backup(key, raw) {
+    try { localStorage.setItem(key + '.bak', raw); return true; } catch (e) { return false; }
+  }
+  /* 손상된 저장 데이터: 원문을 *.bak 키에 남기고 지운 뒤, 알림 목록에 적어 둔다(조용히 초기화하지 않는다).
+   * 백업할 공간이 없으면 원문을 지우지 않고 그 키에 그대로 둔다(기본값으로 열기만 한다) — 알림 문구도 그렇게 말한다. */
+  var kept = {}; // 백업하지 못해 제자리에 남겨 둔 손상 원문(같은 것을 읽을 때마다 다시 처리하지 않게)
+  function quarantine(key, raw, why) {
+    if (kept[key] === raw) return;
+    var ok = backup(key, raw);
+    if (ok) { try { localStorage.removeItem(key); } catch (e) { /* 무시 */ } delete kept[key]; }
+    else kept[key] = raw;
+    addNotice({ key: key, name: KEY_NAMES[key] || key, why: why, bak: ok });
   }
   store.notices = function () {
     try { var a = JSON.parse(localStorage.getItem(NOTICE) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
   };
   store.clearNotices = function () { try { localStorage.removeItem(NOTICE); } catch (e) { /* 무시 */ } };
   store.noticeText = function (n) {
-    return '저장돼 있던 「' + n.name + '」 데이터가 손상되어 읽지 못했습니다(' + n.why + '). 기본 상태로 열었고, 원문은 브라우저 저장소의 ' + n.key + '.bak 에 남겨 두었습니다.';
+    var where = n.bak === false ?
+      '저장 공간이 부족해 백업 사본은 만들지 못했습니다. 원문은 지우지 않고 브라우저 저장소의 ' + n.key + ' 에 그대로 두었습니다(새로 저장하면 덮어쓰입니다).' :
+      '원문은 브라우저 저장소의 ' + n.key + '.bak 에 남겨 두었습니다.';
+    if (Array.isArray(n.fixed)) {
+      var list = n.fixed.slice(0, 4).join(' / ') + (n.fixed.length > 4 ? ' 외 ' + (n.fixed.length - 4) + '건' : '');
+      return '저장돼 있던 「' + n.name + '」에 맞지 않는 값이 있어 고쳐서 열었습니다 — ' + list + '. ' + where;
+    }
+    return '저장돼 있던 「' + n.name + '」 데이터가 손상되어 읽지 못했습니다(' + n.why + '). 기본 상태로 열었습니다. ' + where;
+  };
+  /* 손상 데이터의 백업(*.bak)과, 백업하지 못해 제자리에 남은 손상 원문 목록 — 관리 화면에서 보여 주고 지운다 */
+  store.leftovers = function () {
+    var out = [];
+    Object.keys(KEY_NAMES).forEach(function (key) {
+      var bak = null, raw = null;
+      try { bak = localStorage.getItem(key + '.bak'); raw = localStorage.getItem(key); } catch (e) { /* 무시 */ }
+      if (bak != null) out.push({ key: key + '.bak', name: KEY_NAMES[key] + ' 백업', size: bak.length, kind: 'bak' });
+      if (raw != null && kept[key] === raw) out.push({ key: key, name: KEY_NAMES[key] + ' (손상된 원문)', size: raw.length, kind: 'kept' });
+    });
+    return out;
+  };
+  store.removeLeftover = function (key) {
+    var ok = store.leftovers().some(function (x) { return x.key === key; });
+    if (!ok) return false;
+    try { localStorage.removeItem(key); } catch (e) { return false; }
+    delete kept[key];
+    return true;
+  };
+  /* 이 게임이 브라우저 저장소에 쓰고 있는 글자 수(백업 포함) */
+  store.usage = function () {
+    var n = 0;
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.slice(0, 3) === 'sl.') n += (localStorage.getItem(k) || '').length; } } catch (e) { /* 무시 */ }
+    return n;
   };
 
   /* 읽기. "없음"(null)과 "깨짐"(quarantine 뒤 null)을 구분한다. ok(값) 이 false 면 모양이 틀린 것 */
@@ -31,6 +76,7 @@
     var raw = null;
     try { raw = localStorage.getItem(key); } catch (e) { return null; }
     if (raw == null || raw === '') return null;
+    if (kept[key] === raw) return null; // 이미 알린 손상 원문
     var v;
     try { v = JSON.parse(raw); } catch (e) { quarantine(key, raw, 'JSON 파싱 실패'); return null; }
     if (ok && !ok(v)) { quarantine(key, raw, '형식이 맞지 않음'); return null; }
@@ -44,56 +90,87 @@
 
   /* ── 진행 상태 ── */
   var SCREENS = ['prologue', 'setup', 'map', 'intro', 'mission', 'clear', 'bracket', 'match', 'reveal', 'ending', 'results'];
-  /* 빠졌거나 모양이 틀린 필드를 기본값으로 채운다(화면이 그리다 죽지 않게) */
-  store.fixState = function (s) {
+  /* 빠졌거나 모양이 틀린 필드를 기본값으로 채운다(화면이 그리다 죽지 않게).
+   * fixes(배열)를 주면 무엇을 어떻게 고쳤는지 한 줄씩 담는다 — 조용히 바꾸지 않기 위해(loadState 가 알림으로 보여 준다). */
+  store.fixState = function (s, fixes) {
     var E = SL.engine, d = E.newState(), story = window.SL_STORY;
+    function note(msg) { if (fixes) fixes.push(msg); }
+    /* 0 이상의 수로 읽는다. 숫자 글자("250")는 살리고, 읽을 수 없으면 def 로 */
+    function count(v, label, def) {
+      if (num(v)) return Math.round(v);
+      if (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)) && Number(v) >= 0) {
+        note(label + ': 글자로 저장된 "' + v.trim().slice(0, 12) + '" 을 숫자로 읽음');
+        return Math.round(Number(v));
+      }
+      note(label + ': 읽을 수 없는 값 → ' + def);
+      return def;
+    }
     Object.keys(d).forEach(function (k) {
       var a = d[k], b = s[k];
       var same = Array.isArray(a) ? Array.isArray(b) : (a === null ? (b === null || isObj(b)) : (isObj(a) ? isObj(b) : typeof a === typeof b));
-      if (!same) s[k] = a;
+      if (!same) { s[k] = a; if (b !== undefined) note('진행 정보 ' + k + ': 형식이 달라 기본값으로'); }
     });
+    var nTeams = s.teams.length;
     s.teams = s.teams.filter(function (t) { return isObj(t) && story.characters[t.char]; }).slice(0, 4);
+    if (s.teams.length !== nTeams) note('팀 ' + (nTeams - s.teams.length) + '개: 읽을 수 없어 뺌');
     s.teams.forEach(function (t, i) {
-      if (typeof t.id !== 'number') t.id = i;
+      if (typeof t.id !== 'number') { t.id = i; note((i + 1) + '번째 팀 번호: 다시 매김'); }
+      if (t.name != null && typeof t.name !== 'string') note((i + 1) + '번째 팀 이름: 글자로 바꿈');
       t.name = String(t.name == null || t.name === '' ? (i + 1) + '팀' : t.name).slice(0, 8);
-      t.score = num(t.score) ? Math.round(t.score) : 0;
-      t.abilityLeft = num(t.abilityLeft) ? Math.round(t.abilityLeft) : 0;
-      t.items = Array.isArray(t.items) ? t.items.filter(function (x) { return E.ITEM_IDS.indexOf(x) >= 0; }) : [];
+      t.score = count(t.score, t.name + ' 조각(점수)', 0);
+      t.abilityLeft = count(t.abilityLeft, t.name + ' 능력 횟수', 0);
+      if (!Array.isArray(t.items)) { note(t.name + ' 아이템: 읽을 수 없어 비움'); t.items = []; }
+      else {
+        var nItems = t.items.length;
+        t.items = t.items.filter(function (x) { return E.ITEM_IDS.indexOf(x) >= 0; });
+        if (t.items.length !== nItems) note(t.name + ' 아이템 ' + (nItems - t.items.length) + '개: 알 수 없는 종류라 뺌');
+      }
     });
     s.undo = s.undo.filter(function (u) { return isObj(u) && (Array.isArray(u.teams) || isObj(u.full)); });
     s.usedQ = s.usedQ.filter(function (x) { return typeof x === 'string'; });
-    if (!E.ORDER[s.stageIdx]) s.stageIdx = 0;
+    if (!E.ORDER[s.stageIdx]) { s.stageIdx = 0; note('스테이지 위치: 처음으로'); }
     if (typeof s.mapFrom !== 'number') s.mapFrom = s.stageIdx;
-    if (SCREENS.indexOf(s.screen) < 0) s.screen = s.teams.length ? 'map' : 'prologue';
-    if (!s.teams.length && s.screen !== 'prologue' && s.screen !== 'setup') { s.screen = 'prologue'; s.dlg = 0; s.cur = null; s.final = null; }
+    function toScreen(name, why) { if (s.screen !== name) note('화면: ' + why + ' → ' + (name === 'map' ? '지도' : name === 'bracket' ? '대진표' : '처음') + '(으)로'); s.screen = name; }
+    if (SCREENS.indexOf(s.screen) < 0) toScreen(s.teams.length ? 'map' : 'prologue', '알 수 없는 화면');
+    if (!s.teams.length && s.screen !== 'prologue' && s.screen !== 'setup') { toScreen('prologue', '팀이 없음'); s.dlg = 0; s.cur = null; s.final = null; }
     // 스테이지 진행 정보
     var c = s.cur;
-    if (c && !(story.stages[c.stageId] && Array.isArray(c.missions) && typeof c.mIdx === 'number')) c = s.cur = null;
+    if (c && !(story.stages[c.stageId] && Array.isArray(c.missions) && typeof c.mIdx === 'number')) { c = s.cur = null; note('스테이지 진행 정보: 읽을 수 없어 지움'); }
     if (c) {
       if (!isObj(c.startScores)) c.startScores = {};
-      if (c.q && !(isObj(c.q) && Array.isArray(c.q.ids) && typeof c.q.idx === 'number')) c.q = null;
-      if (c.q && c.q.cur && !(isObj(c.q.cur) && isObj(c.q.cur.marks) && isObj(c.q.cur.double) && isObj(c.q.cur.bonus) && isObj(c.q.cur.shield) && Array.isArray(c.q.cur.removed))) { c.q.cur = null; c.q.phase = 'card'; }
-      if (c.mini && !(isObj(c.mini) && Array.isArray(c.mini.order) && isObj(c.mini.results) && SL_CONFIG.games[c.mini.type])) c.mini = null;
-      if (c.clear && !(isObj(c.clear) && Array.isArray(c.clear.gifts) && isObj(c.clear.before) && isObj(c.clear.after))) c.clear = null;
+      if (c.q && !(isObj(c.q) && Array.isArray(c.q.ids) && typeof c.q.idx === 'number')) { c.q = null; note('퀴즈 진행 정보: 읽을 수 없어 지움'); }
+      if (c.q && c.q.cur && !(isObj(c.q.cur) && isObj(c.q.cur.marks) && isObj(c.q.cur.double) && isObj(c.q.cur.bonus) && isObj(c.q.cur.shield) && Array.isArray(c.q.cur.removed))) { c.q.cur = null; c.q.phase = 'card'; note('풀던 문제: 읽을 수 없어 미션 시작 카드로'); }
+      if (c.mini && !(isObj(c.mini) && Array.isArray(c.mini.order) && isObj(c.mini.results) && SL_CONFIG.games[c.mini.type])) { c.mini = null; note('미니게임 진행 정보: 읽을 수 없어 지움'); }
+      if (c.clear && !(isObj(c.clear) && Array.isArray(c.clear.gifts) && isObj(c.clear.before) && isObj(c.clear.after))) { c.clear = null; note('스테이지 클리어 정보: 읽을 수 없어 지움'); }
     }
-    if (s.screen === 'intro' && !c) s.screen = 'map';
-    if (s.screen === 'mission' && !(c && c.missions[c.mIdx] && (c.q || c.mini))) { s.cur = null; s.screen = 'map'; }
-    if (s.screen === 'clear' && !(c && c.clear)) { s.cur = null; s.screen = 'map'; }
+    if (s.screen === 'intro' && !c) toScreen('map', '스테이지 정보 없음');
+    if (s.screen === 'mission' && !(c && c.missions[c.mIdx] && (c.q || c.mini))) { s.cur = null; toScreen('map', '미션 정보 없음'); }
+    if (s.screen === 'clear' && !(c && c.clear)) { s.cur = null; toScreen('map', '클리어 정보 없음'); }
     // 토너먼트
     var f = s.final;
     if (f && !(isObj(f.matches) && Array.isArray(f.order) && Array.isArray(f.seeds) && f.order.every(function (id) {
       var m = f.matches[id]; return isObj(m) && Array.isArray(m.wins) && Array.isArray(m.log);
-    }))) f = s.final = null;
+    }))) { f = s.final = null; note('토너먼트 대진·결과: 읽을 수 없어 지움'); }
     if (f) {
       if (f.cur && !(f.matches[f.cur] && isObj(f.round))) { f.cur = null; f.round = null; }
-      if (s.screen === 'match' && !f.cur) s.screen = 'bracket';
-      if ((s.screen === 'reveal' || s.screen === 'ending' || s.screen === 'results') && !Array.isArray(f.ranking)) s.screen = 'bracket';
-    } else if (['match', 'reveal', 'ending', 'results'].indexOf(s.screen) >= 0) s.screen = 'bracket';
+      if (s.screen === 'match' && !f.cur) toScreen('bracket', '경기 정보 없음');
+      if ((s.screen === 'reveal' || s.screen === 'ending' || s.screen === 'results') && !Array.isArray(f.ranking)) toScreen('bracket', '순위 정보 없음');
+    } else if (['match', 'reveal', 'ending', 'results'].indexOf(s.screen) >= 0) toScreen('bracket', '토너먼트 정보 없음');
     return s;
   };
+  var fixedRaw = null; // 고쳐서 연 원문(같은 원문을 읽을 때마다 다시 백업·알림하지 않게)
   store.loadState = function () {
+    var raw = null;
+    try { raw = localStorage.getItem(K.state); } catch (e) { raw = null; }
     var s = read(K.state, function (v) { return isObj(v) && v.v === 1 && Array.isArray(v.teams); });
-    return s ? store.fixState(s) : null;
+    if (!s) return null;
+    var fixes = [];
+    store.fixState(s, fixes);
+    if (fixes.length && raw !== fixedRaw) {
+      fixedRaw = raw;
+      addNotice({ key: K.state, name: KEY_NAMES[K.state], why: '일부 값이 맞지 않음', fixed: fixes, bak: backup(K.state, raw) });
+    }
+    return s;
   };
   /* 저장소에 있는 상태의 rev (없으면 -1) */
   store.storedRev = function () {
@@ -115,7 +192,24 @@
     if (store.onSaveResult) store.onSaveResult(r);
     return r;
   };
-  store.clearState = function () { localStorage.removeItem(K.state); };
+  store.clearState = function () { localStorage.removeItem(K.state); try { localStorage.removeItem(TICK); } catch (e) { /* 무시 */ } };
+
+  /* ── 문제 타이머의 남은 시간 ──
+   * 타이머가 도는 동안 2초마다, 그리고 창이 닫힐 때 적어 둔다. 새로고침하면 이 값에서 일시정지로 돌아온다. */
+  store.saveTick = function (qc) {
+    if (store.readonly || !qc || qc.phase !== 'run') return;
+    var left = qc.paused ? qc.left : qc.endsAt - Date.now();
+    try { localStorage.setItem(TICK, JSON.stringify({ id: qc.id, endsAt: qc.endsAt, left: Math.max(0, Math.round(left)) })); } catch (e) { /* 다음 번에 다시 */ }
+  };
+  /* 돌고 있던 타이머를 "마지막으로 적어 둔 남은 시간"에서 일시정지로 바꾼다(열 때·이어받을 때) */
+  store.pauseTimer = function (s) {
+    var qc = s && s.cur && s.cur.q && s.cur.q.cur;
+    if (!qc || qc.phase !== 'run' || qc.paused) return;
+    var left = Math.max(0, qc.endsAt - (s.at || Date.now())), t = null;
+    try { t = JSON.parse(localStorage.getItem(TICK) || 'null'); } catch (e) { t = null; }
+    if (isObj(t) && t.id === qc.id && t.endsAt === qc.endsAt && num(t.left)) left = Math.min(left, t.left);
+    qc.paused = true; qc.left = left;
+  };
 
   /* ── 설정 ── */
   store.defaultConfig = function () { return SL.clone(window.SL_CONFIG); };
@@ -187,6 +281,37 @@
     return out;
   };
 
+  /* 문항 하나의 형식 검사. 틀린 점을 글로 담아 돌려준다(없으면 빈 배열).
+   * 가져오기와 관리 화면의 문제 편집기가 같은 검사를 쓴다 — 편집기에서 저장한 문항은 내보냈다가 그대로 다시 가져올 수 있어야 한다. */
+  store.checkQ = function (q) {
+    var out = [];
+    function bad(why) { out.push(why); }
+    if (!isObj(q)) return ['문항 형식이 아닙니다 (' + (q === null ? 'null' : Array.isArray(q) ? '배열' : typeof q) + ')'];
+    if (q.id != null && q.id !== '' && typeof q.id !== 'string' && typeof q.id !== 'number') bad('id 는 글자여야 합니다');
+    if (STAGES.indexOf(q.stage) < 0) bad('stage 는 ' + STAGES.join(' / ') + ' 중 하나여야 합니다 (지금: ' + JSON.stringify(q.stage) + ')');
+    if (TYPES.indexOf(q.type) < 0) bad('type 은 ' + TYPES.join(' / ') + ' 중 하나여야 합니다 (지금: ' + JSON.stringify(q.type) + ')');
+    if (typeof q.text !== 'string' || !q.text.trim()) bad('문제 문장(text)이 비어 있습니다');
+    if (q.type === 'mc') {
+      var okChoices = Array.isArray(q.choices) && q.choices.length >= 2 && q.choices.length <= 6 &&
+        q.choices.every(function (c) { return (typeof c === 'string' || typeof c === 'number') && String(c).trim() !== ''; });
+      if (!okChoices) bad('객관식 보기(choices)는 빈칸 없이 2~6개여야 합니다');
+      else if (typeof q.answer !== 'number' || Math.floor(q.answer) !== q.answer || q.answer < 0 || q.answer >= q.choices.length) {
+        bad('객관식 정답(answer)은 0부터 ' + (q.choices.length - 1) + ' 사이의 정수여야 합니다 (지금: ' + JSON.stringify(q.answer) + ')');
+      }
+    } else if (q.type === 'ox') {
+      if (q.answer !== 'O' && q.answer !== 'X') bad('O/X 정답(answer)은 "O" 또는 "X" 여야 합니다 (지금: ' + JSON.stringify(q.answer) + ')');
+    } else if (q.type === 'short') {
+      if ((typeof q.answer !== 'string' && typeof q.answer !== 'number') || String(q.answer).trim() === '') bad('단답 정답(answer)이 비어 있습니다');
+    } else if (q.type === 'open') {
+      if (q.answer != null && typeof q.answer !== 'string' && typeof q.answer !== 'number') bad('정답(answer)은 글자여야 합니다');
+    }
+    if (q.time != null && !(num(q.time) && q.time > 0)) bad('제한 시간(time)은 0보다 큰 숫자여야 합니다 (지금: ' + JSON.stringify(q.time) + ')');
+    if (q.points != null && !num(q.points)) bad('배점(points)은 0 이상의 숫자여야 합니다 (지금: ' + JSON.stringify(q.points) + ')');
+    if (q.penalty != null && !num(q.penalty)) bad('감점(penalty)은 0 이상의 숫자여야 합니다 (지금: ' + JSON.stringify(q.penalty) + ')');
+    if (q.image != null && typeof q.image !== 'string') bad('그림(image)은 글자여야 합니다');
+    if (q.enabled != null && typeof q.enabled !== 'boolean') bad('enabled 는 true/false 여야 합니다');
+    return out;
+  };
   /* 가져오기 전용 검증. 문제가 하나라도 있으면 errors 에 "n번째 문항(id): 이유" 를 담는다(부분 가져오기 없음) */
   store.validateImport = function (data) {
     var errors = [], seen = {}, list = [];
@@ -194,35 +319,11 @@
     if (!data.length) return { errors: ['문제 목록이 비어 있습니다'], list: [] };
     data.forEach(function (q, i) {
       var who = (i + 1) + '번째 문항' + (isObj(q) && q.id != null && q.id !== '' ? '(' + String(q.id).slice(0, 30) + ')' : '');
-      function bad(why) { errors.push(who + ': ' + why); }
-      if (!isObj(q)) return bad('문항 형식이 아닙니다 (' + (q === null ? 'null' : Array.isArray(q) ? '배열' : typeof q) + ')');
-      if (q.id != null && q.id !== '') {
-        if (typeof q.id !== 'string' && typeof q.id !== 'number') bad('id 는 글자여야 합니다');
-        else if (seen[String(q.id)]) bad('id 가 ' + seen[String(q.id)] + '번째 문항과 겹칩니다');
+      store.checkQ(q).forEach(function (why) { errors.push(who + ': ' + why); });
+      if (isObj(q) && q.id != null && q.id !== '' && (typeof q.id === 'string' || typeof q.id === 'number')) {
+        if (seen[String(q.id)]) errors.push(who + ': id 가 ' + seen[String(q.id)] + '번째 문항과 겹칩니다');
         else seen[String(q.id)] = i + 1;
       }
-      if (STAGES.indexOf(q.stage) < 0) bad('stage 는 ' + STAGES.join(' / ') + ' 중 하나여야 합니다 (지금: ' + JSON.stringify(q.stage) + ')');
-      if (TYPES.indexOf(q.type) < 0) bad('type 은 ' + TYPES.join(' / ') + ' 중 하나여야 합니다 (지금: ' + JSON.stringify(q.type) + ')');
-      if (typeof q.text !== 'string' || !q.text.trim()) bad('문제 문장(text)이 비어 있습니다');
-      if (q.type === 'mc') {
-        var okChoices = Array.isArray(q.choices) && q.choices.length >= 2 && q.choices.length <= 6 &&
-          q.choices.every(function (c) { return (typeof c === 'string' || typeof c === 'number') && String(c).trim() !== ''; });
-        if (!okChoices) bad('객관식 보기(choices)는 빈칸 없이 2~6개여야 합니다');
-        else if (typeof q.answer !== 'number' || Math.floor(q.answer) !== q.answer || q.answer < 0 || q.answer >= q.choices.length) {
-          bad('객관식 정답(answer)은 0부터 ' + (q.choices.length - 1) + ' 사이의 정수여야 합니다 (지금: ' + JSON.stringify(q.answer) + ')');
-        }
-      } else if (q.type === 'ox') {
-        if (q.answer !== 'O' && q.answer !== 'X') bad('O/X 정답(answer)은 "O" 또는 "X" 여야 합니다 (지금: ' + JSON.stringify(q.answer) + ')');
-      } else if (q.type === 'short') {
-        if ((typeof q.answer !== 'string' && typeof q.answer !== 'number') || String(q.answer).trim() === '') bad('단답 정답(answer)이 비어 있습니다');
-      } else if (q.type === 'open') {
-        if (q.answer != null && typeof q.answer !== 'string' && typeof q.answer !== 'number') bad('정답(answer)은 글자여야 합니다');
-      }
-      if (q.time != null && !(num(q.time) && q.time > 0)) bad('제한 시간(time)은 0보다 큰 숫자여야 합니다 (지금: ' + JSON.stringify(q.time) + ')');
-      if (q.points != null && !num(q.points)) bad('배점(points)은 0 이상의 숫자여야 합니다 (지금: ' + JSON.stringify(q.points) + ')');
-      if (q.penalty != null && !num(q.penalty)) bad('감점(penalty)은 0 이상의 숫자여야 합니다 (지금: ' + JSON.stringify(q.penalty) + ')');
-      if (q.image != null && typeof q.image !== 'string') bad('그림(image)은 글자여야 합니다');
-      if (q.enabled != null && typeof q.enabled !== 'boolean') bad('enabled 는 true/false 여야 합니다');
       list.push(q);
     });
     return { errors: errors, list: errors.length ? [] : list.map(store.normQ) };

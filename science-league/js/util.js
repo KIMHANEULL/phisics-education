@@ -52,17 +52,30 @@ window.SL = window.SL || {};
   SL.clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
   SL.clone = function (o) { return JSON.parse(JSON.stringify(o)); };
 
-  /* 문제 이미지: 인라인 SVG / dataURL / 상대경로 → 요소 */
+  /* 숫자를 부호와 함께: 음수 부호는 하이픈(-)이 아니라 수학 기호 −(U+2212) 로 쓴다 */
+  SL.signed = function (n, plus) {
+    n = Number(n) || 0;
+    return (n < 0 ? '−' : (n > 0 && plus !== false ? '+' : '')) + Math.abs(n);
+  };
+
+  /* 문제 이미지: 인라인 SVG / dataURL / 상대경로 → 요소.
+   * 그릴 수 없는 그림(깨진 SVG, 외부 주소, 없는 파일)은 조용히 빼지 않고 "불러오지 못했습니다" 상자를 돌려준다
+   * (그림을 봐야 풀 수 있는 문제일 수 있다). */
   SL.qImage = function (image) {
     if (!image) return null;
     var s = String(image).trim();
     if (!s) return null;
     var box = SL.h('div.qimg');
+    function broken(why) {
+      box.innerHTML = ''; box.classList.add('broken');
+      box.appendChild(SL.h('span', '그림을 불러오지 못했습니다', why ? SL.h('small', { style: 'display:block;opacity:.8' }, why) : null));
+      return box;
+    }
     if (s.slice(0, 4) === '<svg') {
       // 스크립트·이벤트 속성은 걸러 낸다
       var doc = new DOMParser().parseFromString(s, 'image/svg+xml');
       var svg = doc.documentElement;
-      if (!svg || svg.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return null;
+      if (!svg || svg.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return broken('SVG 그림의 형식이 올바르지 않습니다');
       Array.prototype.slice.call(svg.querySelectorAll('script,foreignObject')).forEach(function (n) { n.remove(); });
       Array.prototype.slice.call(svg.querySelectorAll('*')).concat([svg]).forEach(function (n) {
         Array.prototype.slice.call(n.attributes).forEach(function (a) {
@@ -71,11 +84,11 @@ window.SL = window.SL || {};
       });
       box.appendChild(document.importNode(svg, true));
     } else if (/^https?:/i.test(s) || /^\/\//.test(s)) {
-      return null; // 외부 주소는 쓰지 않는다(오프라인 원칙)
+      return broken('인터넷 주소의 그림은 쓰지 않습니다(오프라인)'); // 외부 주소는 요청하지 않는다
     } else {
       var img = SL.h('img', { src: s, alt: '' });
       // 불러오지 못하면 조용히 빼지 않고 문제판에 알린다(그림을 봐야 풀 수 있는 문제일 수 있다)
-      img.onerror = function () { box.innerHTML = ''; box.classList.add('broken'); box.appendChild(SL.h('span', '그림을 불러오지 못했습니다')); };
+      img.onerror = function () { broken(''); };
       box.appendChild(img);
     }
     return box;

@@ -44,7 +44,7 @@ window.SL = window.SL || {};
     { v0: 1, a: 2, goal: 12 },     // tGoal = 3.00 s
     { v0: 0, a: 2, goal: 16 },     // tGoal = 4.00 s
     { v0: 4, a: 0, goal: 20 },     // tGoal = 5.00 s
-    { v0: 6, a: -0.5, goal: 24 },  // tGoal = 5.07 s (12 − √48, 목표선 속도 3.46 m/s)
+    { v0: 6, a: -0.4, goal: 25 },  // tGoal = 5.00 s (목표선 속도 4 m/s, 15.00 s 에 정지)
     { v0: 0, a: 1, goal: 18 },     // tGoal = 6.00 s
     { v0: 3, a: 0, goal: 21 },     // tGoal = 7.00 s
     { v0: 2, a: 0, goal: 16 }      // tGoal = 8.00 s
@@ -53,10 +53,15 @@ window.SL = window.SL || {};
   P.PREDICT_MIN_WATCH = 1.5;  // 터널에 들어가기 전에 지켜볼 수 있는 최소 시간(초)
 
   /* 문제 하나를 풀어 화면에 필요한 값으로 만든다.
-   * 터널(가림막)은 앞면이 tTunnel = max(1.5초, 도착 시각의 45%) 에 닿는 위치에서 시작한다.
-   * 닿을 수 없는 문제(판별식 v0² + 2·a·goal ≤ 0)는 바로 예외를 던진다 — 문제를 잘못 넣은 것을 숨기지 않는다. */
+   * 터널(가림막)은 앞면이 tTunnel 에 닿는 위치에서 시작한다:
+   *   tTunnel = min( max(1.5초, 도착 시각의 45%), 도착 시각의 80% )
+   * 터널 안에서도 같은 가속도로 같은 운동을 계속한다(가려질 뿐 운동은 바뀌지 않는다).
+   * 잘못 넣은 문제는 바로 예외를 던진다 — 숨기지 않는다:
+   *   goal ≤ 0, 처음 속도 v0 < 0(뒤로 출발), 닿을 수 없음(a ≠ 0 이고 판별식 v0² + 2·a·goal ≤ 0, 또는 a = 0 이고 v0 = 0),
+   *   목표선을 양(+)의 속도로 지나지 않음. */
   P.buildPredict = function (c) {
     if (!(c.goal > 0)) throw new Error('도착 시각 예측: goal 은 0보다 커야 합니다 ' + JSON.stringify(c));
+    if (!(c.v0 >= 0)) throw new Error('도착 시각 예측: 처음 속도 v0 은 0 이상이어야 합니다 ' + JSON.stringify(c));
     if (c.a !== 0 && c.v0 * c.v0 + 2 * c.a * c.goal <= 0) throw new Error('도착 시각 예측: 목표선에 닿지 못하는 문제입니다 ' + JSON.stringify(c));
     var tGoal = P.timeToReach(0, c.v0, c.a, c.goal);
     if (tGoal === null || !(tGoal > 0)) throw new Error('도착 시각 예측: 목표선에 닿지 못하는 문제입니다 ' + JSON.stringify(c));
