@@ -21,8 +21,9 @@
   /* 첫 사용자 입력에서 호출 */
   A.unlock = function () {
     if (!ensure()) return;
-    if (A.ctx.state === 'suspended') A.ctx.resume();
-    if (A.want && A.want !== A.theme) A.bgm(A.want);
+    var again = function () { if (A.want && A.want !== A.theme) A.bgm(A.want); };
+    if (A.ctx.state === 'suspended') { var p = A.ctx.resume(); if (p && p.then) p.then(again, function () {}); }
+    again();
   };
   A.setMuted = function (m) {
     A.muted = !!m; SL.store.setMuted(A.muted);

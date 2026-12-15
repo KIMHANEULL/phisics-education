@@ -93,10 +93,16 @@
   store.usingFallback = function () {
     return !store.bankIsCustom() && !(Array.isArray(window.SL_QUESTIONS) && window.SL_QUESTIONS.length);
   };
+  var cache = { raw: undefined, val: null }; // 같은 내용이면 다시 파싱하지 않는다(이미지가 들어가면 크다)
   store.getBank = function () {
-    var b = read(K.bank);
-    if (Array.isArray(b)) return b.map(store.normQ);
-    return store.defaultBank();
+    var raw = null;
+    try { raw = localStorage.getItem(K.bank); } catch (e) { raw = null; }
+    if (raw === cache.raw && cache.val) return cache.val;
+    var b = null;
+    try { b = raw ? JSON.parse(raw) : null; } catch (e) { b = null; }
+    cache.raw = raw;
+    cache.val = Array.isArray(b) ? b.map(store.normQ) : store.defaultBank();
+    return cache.val;
   };
   store.saveBank = function (arr) { return write(K.bank, arr); };
   store.resetBank = function () { localStorage.removeItem(K.bank); };

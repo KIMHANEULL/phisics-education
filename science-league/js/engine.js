@@ -540,6 +540,25 @@
     E.propagate();
     return true;
   };
+  /* 교사: 대진을 통째로 다시 짠다. ids = [준결승1-A, 준결승1-B, 준결승2-A, 준결승2-B] (3팀: [부전승, A, B], 2팀: [A, B]) */
+  E.setPairing = function (ids) {
+    var st = S(), f = st.final;
+    if (!f || !Array.isArray(ids) || ids.length !== f.n) return false;
+    for (var i = 0; i < ids.length; i++) {
+      if (!E.team(ids[i]) || ids.indexOf(ids[i]) !== i) return false; // 없는 팀·중복
+    }
+    var M = f.matches;
+    Object.keys(M).forEach(function (k) { resetMatch(M[k]); });
+    if (f.n >= 4) {
+      M.sf1.a = ids[0]; M.sf1.b = ids[1]; M.sf2.a = ids[2]; M.sf2.b = ids[3];
+      M.final.a = M.final.b = M.third.a = M.third.b = null;
+    } else if (f.n === 3) {
+      M.final.a = ids[0]; M.final.b = null; M.sf1.a = ids[1]; M.sf1.b = ids[2];
+    } else { M.final.a = ids[0]; M.final.b = ids[1]; }
+    f.cur = null; f.round = null; f.ranking = null;
+    if (st.screen === 'match' || st.screen === 'reveal' || st.screen === 'ending' || st.screen === 'results') st.screen = 'bracket';
+    return true;
+  };
   E.finalRanking = function () {
     var f = S().final, M = f.matches, out = [];
     if (!E.finalDone()) return null;

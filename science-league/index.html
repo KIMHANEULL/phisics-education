@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>SCIENCE LEAGUE – 4개의 세계</title>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<!-- 1920×1080 고정 스테이지. 창 크기에 맞춰 통째로 확대/축소된다. -->
+<div id="stage">
+  <div id="bg"></div>
+  <div id="screen"></div>
+  <div id="hud"></div>
+  <div id="fx"></div>
+  <button id="gear" type="button" aria-label="교사 메뉴 (단축키 T)" title="교사 메뉴 (T)">⚙</button>
+  <div id="overlay"></div>
+  <div id="teacher"></div>
+  <div id="wipe"><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="toast" role="status"></div>
+</div>
+<noscript>이 게임은 자바스크립트가 필요합니다.</noscript>
+
+<!-- 데이터 (문제 파일이 없어도 게임은 더미 문제로 열린다) -->
+<script src="data/story.js"></script>
+<script src="data/config.js"></script>
+<script src="data/questions.js"></script>
+<!-- 코드 -->
+<script src="js/util.js"></script>
+<script src="js/store.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/screens-story.js"></script>
+<script src="js/screens-quiz.js"></script>
+<script src="js/screens-mini.js"></script>
+<script src="js/screens-final.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

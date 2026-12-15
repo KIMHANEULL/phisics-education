@@ -21,7 +21,7 @@
   }
   /* 떠다니는 입자(HTML). kind 별 모양은 CSS 에서 */
   function motes(kind, n, seed) {
-    var r = rng(seed), out = '<div class="motes ' + kind + '">';
+    var r = rng(seed), out = '<div class="motes m-' + kind + '">';
     for (var i = 0; i < n; i++) {
       var size = 6 + r() * 16;
       out += '<i style="left:' + (r() * 100).toFixed(1) + '%;top:' + (r() * 100).toFixed(1) + '%;width:' + size.toFixed(0) + 'px;height:' + size.toFixed(0) +
@@ -160,7 +160,7 @@
     }
     var volcano = '<path d="M820,770 L1150,300 L1250,300 L1600,770z" fill="#3a120c"/><path d="M1150,300 L1250,300 L1290,360 L1235,340 L1200,380 L1165,345 L1110,362z" fill="#ff7a1a"/>' +
       '<path d="M1200,360 q-20,120 -70,200 q-20,40 -10,110" stroke="#ff7a1a" stroke-width="16" fill="none" stroke-linecap="round"/><path d="M1215,360 q50,140 100,210" stroke="#ffb020" stroke-width="10" fill="none" stroke-linecap="round"/>' +
-      '<ellipse class="pulse" cx="1200" cy="290" rx="170" ry="90" fill="#ff7a1a" opacity=".35"/>' +
+      '<ellipse class="glow" cx="1200" cy="290" rx="170" ry="90" fill="#ff7a1a"/>' +
       '<g class="smoke"><circle cx="1180" cy="210" r="60" fill="#5a2a22" opacity=".8"/><circle cx="1240" cy="150" r="78" fill="#4a211c" opacity=".7"/><circle cx="1170" cy="80" r="92" fill="#3d1a17" opacity=".6"/></g>';
     return svg(
       '<defs><linearGradient id="ea-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12040a"/><stop offset=".45" stop-color="#4a0f12"/><stop offset=".7" stop-color="#b8360c"/><stop offset=".78" stop-color="#ff8a1f"/></linearGradient></defs>' +
