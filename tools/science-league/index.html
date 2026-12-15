@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>사이언스 리그 : 4개의 세계</title>
+<style>
+:root{
+  --bg:#0b0e2c;--panel:#1a1e4a;--panel2:#242a63;--line:#3a4190;--ink:#f6f3ff;--muted:#aaa7d8;
+  --gold:#ffd447;--good:#38e07b;--bad:#ff4d6d;
+  --newdong:#3b8bff;--molbing:#a259ff;--banarung:#6fcf1f;--muam:#ff8a2a;
+}
+*{box-sizing:border-box}
+html{font-size:clamp(13px,1.2vw,30px)}
+html,body{margin:0;height:100%;color:var(--ink);overflow:hidden;
+  font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  background:#0b0e2c;}
+body::before{content:"";position:fixed;inset:0;z-index:-1;
+  background:
+   radial-gradient(1px 1px at 10% 20%,#fff8,transparent),radial-gradient(1px 1px at 30% 80%,#fff6,transparent),
+   radial-gradient(1.5px 1.5px at 70% 30%,#fff9,transparent),radial-gradient(1px 1px at 85% 75%,#fff7,transparent),
+   radial-gradient(1px 1px at 50% 50%,#fff5,transparent),radial-gradient(1.5px 1.5px at 20% 55%,#fff8,transparent),
+   radial-gradient(1px 1px at 92% 12%,#fff8,transparent),radial-gradient(1px 1px at 62% 88%,#fff6,transparent),
+   radial-gradient(ellipse at 50% 120%,#3b1f7a 0%,transparent 60%),
+   radial-gradient(ellipse at 0% 0%,#123a7a 0%,transparent 50%),#0b0e2c;
+  background-size:300px 300px,300px 300px,300px 300px,300px 300px,300px 300px,300px 300px,300px 300px,300px 300px,100% 100%,100% 100%,100% 100%;}
+button,input,textarea,select{font:inherit;color:inherit}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+.topbar{display:flex;align-items:center;gap:.8rem;padding:.5rem 1.2rem;background:#0006;border-bottom:2px solid #ffffff12;flex:none}
+.topbar .logo{font-weight:900;letter-spacing:.05em;white-space:nowrap}
+.topbar .where{color:var(--muted);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.screen{flex:1;position:relative;overflow:auto;padding:1.2rem 2rem;display:flex;flex-direction:column}
+.btn{font-weight:800;border:0;border-radius:.7rem;padding:.65em 1.2em;background:var(--panel2);color:#fff;cursor:pointer;
+  box-shadow:0 .25rem 0 #10133a;transition:transform .07s,filter .1s;white-space:nowrap}
+.btn:hover{filter:brightness(1.15)}
+.btn:active{transform:translateY(.2rem);box-shadow:0 .05rem 0 #10133a}
+.btn:disabled{opacity:.35;cursor:not-allowed;filter:none}
+.btn.gold{background:var(--gold);color:#2b2200;box-shadow:0 .25rem 0 #a88400}
+.btn.good{background:var(--good);color:#003816;box-shadow:0 .25rem 0 #16884a}
+.btn.bad{background:var(--bad);box-shadow:0 .25rem 0 #9a1f37}
+.btn.ghost{background:transparent;box-shadow:none;border:2px solid var(--line)}
+.btn.sm{padding:.35em .8em;font-size:.85rem;border-radius:.5rem}
+.btn.big{font-size:1.5rem;padding:.6em 1.6em;border-radius:1rem}
+.row{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
+.center{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.muted{color:var(--muted)}
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:2px solid var(--line);border-radius:1.1rem;padding:1.2rem 1.4rem;box-shadow:0 .5rem 1.5rem #0006}
+h1,h2,h3{margin:.2em 0}
+.chip{display:inline-flex;align-items:center;gap:.3em;padding:.2em .7em;border-radius:99px;background:#ffffff18;font-weight:800;font-size:.85rem}
+.chip.gold{background:var(--gold);color:#2b2200}
+.chip.bad{background:var(--bad)}
+
+/* characters */
+.char{display:inline-block;position:relative}
+.char svg,.char img{width:100%;height:100%;display:block;object-fit:contain;filter:drop-shadow(0 .4rem .3rem #0007)}
+.bounce{animation:bounce 1.6s ease-in-out infinite}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-8%)}}
+
+/* title */
+.title-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4rem;text-align:center}
+.title-main{font-size:4.4rem;font-weight:900;line-height:1.05;margin:0;
+  background:linear-gradient(90deg,var(--newdong),var(--molbing),var(--banarung),var(--muam));-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 .3rem 0 #0008)}
+.title-sub{font-size:1.6rem;font-weight:800;color:var(--gold);letter-spacing:.3em}
+.title-chars{display:flex;gap:3rem;justify-content:center;margin:1rem 0}
+.title-chars .tc{display:flex;flex-direction:column;align-items:center;gap:.4rem;font-weight:900;font-size:1.2rem}
+.title-chars .char{width:9rem;height:9rem}
+.title-chars .tc:nth-child(2) .bounce{animation-delay:.2s}.title-chars .tc:nth-child(3) .bounce{animation-delay:.4s}.title-chars .tc:nth-child(4) .bounce{animation-delay:.6s}
+.blink{animation:blink 1.2s steps(2) infinite}@keyframes blink{50%{opacity:.2}}
+
+/* setup */
+.setup-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2rem;flex:1;align-content:center}
+.setup-card{border-top:.5rem solid var(--c);text-align:center;display:flex;flex-direction:column;align-items:center;gap:.5rem}
+.setup-card .char{width:8rem;height:8rem}
+.setup-card input{width:100%;text-align:center;font-weight:900;font-size:1.2rem;padding:.4em;border-radius:.6rem;border:2px solid var(--line);background:#0005}
+.ability-box{background:#0004;border-radius:.7rem;padding:.6rem;font-size:.9rem;width:100%}
+.ability-box b{color:var(--c)}
+
+/* dialog */
+.dlg-screen{flex:1;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer;user-select:none}
+.dlg-stage{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2rem;padding-bottom:1rem}
+.dlg-stage .char{width:10rem;height:10rem;opacity:.35;filter:grayscale(.6);transition:all .3s}
+.dlg-stage .char.on{opacity:1;filter:none;transform:scale(1.25) translateY(-6%)}
+.dlg-box{position:relative;background:#0b0d29ee;border:.25rem solid #fff;border-radius:1rem;padding:1.4rem 2rem 1.6rem 11rem;min-height:11rem;box-shadow:0 0 0 .3rem #0b0d29,0 1rem 2rem #000a}
+.dlg-portrait{position:absolute;left:1.2rem;bottom:1.2rem;width:8.5rem;height:8.5rem;background:#ffffff10;border-radius:.8rem;padding:.4rem}
+.dlg-name{position:absolute;top:-1.3rem;left:10rem;background:var(--c,#fff);color:#111;font-weight:900;padding:.25rem 1rem;border-radius:.5rem;font-size:1.2rem}
+.dlg-text{font-size:1.7rem;line-height:1.55;font-weight:700;white-space:pre-wrap}
+.dlg-next{position:absolute;right:1.2rem;bottom:.6rem;color:var(--gold);font-weight:900}
+.dlg-skip{position:absolute;top:1rem;right:1.5rem}
+
+/* map */
+.map{position:relative;flex:1;min-height:20rem}
+.map svg.path{position:absolute;inset:0;width:100%;height:100%}
+.node{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:.3rem;cursor:pointer;text-align:center;width:13rem}
+.node .orb{position:relative;width:7rem;height:7rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:3rem;
+  background:radial-gradient(circle at 35% 30%,#fff5,transparent 40%),var(--nc);border:.3rem solid #fff;box-shadow:0 0 0 .35rem #0008,0 .6rem 1rem #0009;transition:transform .15s}
+.node:hover .orb{transform:scale(1.08)}
+.node .nno{font-weight:900;color:var(--gold);font-size:.9rem;letter-spacing:.1em}
+.node .nname{font-weight:900;font-size:1.25rem;text-shadow:0 .15rem 0 #000}
+.node .nsub{font-size:.8rem;color:var(--muted)}
+.node.done .orb{filter:saturate(.4) brightness(.8)}
+.node.done .orb::after{content:"✔";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.6rem;color:var(--good);text-shadow:0 0 .3rem #000}
+.node.next .orb{animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 .35rem #0008,0 0 0 0 #ffd44799}50%{box-shadow:0 0 0 .35rem #0008,0 0 0 1.2rem #ffd44700}}
+.cores{position:absolute;top:.5rem;right:.5rem;display:flex;gap:.4rem;align-items:center;font-weight:900}
+.shard{width:1.6rem;height:1.6rem;transform:rotate(45deg);border:2px solid #fff6;background:#ffffff10}
+.shard.on{background:linear-gradient(135deg,#9ff,#46f);border-color:#fff;box-shadow:0 0 .6rem #7cf}
+
+/* board */
+.board-head{display:flex;align-items:center;gap:1rem;margin-bottom:1rem}
+.board-head h2{font-size:2rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));gap:1rem;align-content:start}
+.qcard{position:relative;aspect-ratio:4/3;border-radius:1rem;border:.2rem solid #fff3;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;
+  background:linear-gradient(160deg,#3a43b0,#232877);box-shadow:0 .35rem 0 #10133a;font-weight:900;transition:transform .1s}
+.qcard:hover{transform:translateY(-.2rem) rotate(-1deg)}
+.qcard .num{font-size:2.6rem;line-height:1}
+.qcard .cat{font-size:.8rem;color:#ccd}
+.qcard .pts{font-size:.85rem;color:var(--gold)}
+.qcard.risk{background:linear-gradient(160deg,#c9861a,#7a3d0a);border-color:var(--gold)}
+.qcard.used{opacity:.25;filter:grayscale(1)}
+.qcard.used::after{content:"✔";position:absolute;font-size:3rem}
+.qcard.mini{aspect-ratio:auto;min-height:9rem;padding:1rem;text-align:center}
+.qcard.mini .num{font-size:1.4rem}
+
+/* question */
+.qwrap{flex:1;display:grid;grid-template-columns:1fr auto;gap:1.5rem;align-items:start}
+.qmain{display:flex;flex-direction:column;gap:1rem}
+.qtop{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.qtext{font-size:2.5rem;font-weight:900;line-height:1.4;white-space:pre-wrap;word-break:keep-all}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:.9rem}
+.opt{display:flex;align-items:center;gap:.8rem;font-size:1.6rem;font-weight:800;padding:.7rem 1rem;border-radius:.9rem;background:#ffffff12;border:.18rem solid #ffffff25;word-break:keep-all}
+.opt .L{flex:none;width:2.4rem;height:2.4rem;border-radius:.6rem;display:flex;align-items:center;justify-content:center;background:#fff;color:#222;font-weight:900}
+.opt.correct{background:#1f8a4c;border-color:var(--good);animation:pop .4s}
+.opt.dim{opacity:.35}
+@keyframes pop{50%{transform:scale(1.05)}}
+.answer{border:.2rem solid var(--good);background:#0f3a26cc;border-radius:1rem;padding:1rem 1.4rem;animation:pop .4s}
+.answer .a{font-size:2.2rem;font-weight:900;color:#9dffc6}
+.answer .e{font-size:1.25rem;margin-top:.3rem;line-height:1.5;white-space:pre-wrap}
+.answer.warn{border-color:var(--gold);background:#3a300fcc}.answer.warn .a{color:var(--gold)}
+.side{display:flex;flex-direction:column;gap:.8rem;align-items:stretch;width:15rem}
+.timer{position:relative;width:12rem;height:12rem;margin:0 auto;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:conic-gradient(var(--tc,#5ec8ff) calc(var(--p,1)*360deg),#ffffff15 0)}
+.timer::before{content:"";position:absolute;inset:.9rem;border-radius:50%;background:var(--bg)}
+.timer span{position:relative;font-size:3.6rem;font-weight:900;font-variant-numeric:tabular-nums}
+.timer.low{--tc:var(--bad);animation:shake .5s infinite}
+@keyframes shake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.marks{display:grid;grid-template-columns:repeat(4,1fr);gap:.7rem}
+.mark{border-radius:.8rem;padding:.6rem;border:.2rem solid var(--c);background:#0004;cursor:pointer;text-align:center;font-weight:900;user-select:none}
+.mark .st{font-size:1.6rem}
+.mark.ok{background:#1f8a4c}.mark.no{background:#8a1f35}
+
+/* scorebar */
+.scorebar{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:.7rem;padding:.6rem 1.2rem;background:#0008;border-top:2px solid #ffffff12}
+.tchip{position:relative;display:flex;align-items:center;gap:.6rem;padding:.4rem .7rem;border-radius:.9rem;background:linear-gradient(90deg,var(--c) 0 .45rem,#ffffff10 .45rem)}
+.tchip .char{width:3.2rem;height:3.2rem;flex:none}
+.tchip .nm{font-weight:900;font-size:1rem;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tchip .sc{font-size:1.9rem;font-weight:900;font-variant-numeric:tabular-nums;margin-left:auto}
+.tchip .ab{font-size:.72rem;padding:.25em .6em}
+.badge{position:absolute;top:-.6rem;font-size:1.1rem;filter:drop-shadow(0 0 .2rem #000)}
+.floater{position:fixed;z-index:50;font-weight:900;font-size:2.2rem;pointer-events:none;animation:floatup 1.4s ease-out forwards;text-shadow:0 .15rem 0 #000}
+@keyframes floatup{0%{transform:translate(-50%,0) scale(.6);opacity:0}15%{transform:translate(-50%,-.5rem) scale(1.2);opacity:1}100%{transform:translate(-50%,-4rem) scale(1);opacity:0}}
+
+/* minigame */
+.mg-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:1.4rem;flex:1}
+.ranks{display:grid;gap:.6rem}
+.rankrow{display:flex;align-items:center;gap:.6rem}
+.rankrow .char{width:2.6rem;height:2.6rem}
+.rankrow .nm{flex:1;font-weight:900}
+.rb{width:3.2rem;padding:.35em 0;border-radius:.5rem;border:2px solid var(--line);background:#0004;font-weight:900;cursor:pointer}
+.rb.on{background:var(--gold);color:#2b2200;border-color:var(--gold)}
+.tool input{width:6rem;padding:.35em;border-radius:.5rem;border:2px solid var(--line);background:#0006;font-weight:900;text-align:center}
+.sw{font-size:4rem;font-weight:900;text-align:center;font-variant-numeric:tabular-nums;margin:.4rem 0}
+
+/* seeding / bracket */
+.bracket{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:2rem}
+.match{display:flex;flex-direction:column;gap:.5rem}
+.mslot{display:flex;align-items:center;gap:.7rem;padding:.6rem .9rem;border-radius:.8rem;background:#ffffff10;border:.2rem solid var(--c,#555);font-weight:900;font-size:1.2rem;min-height:4.2rem}
+.mslot .char{width:3rem;height:3rem}
+.mslot.win{background:var(--c);color:#111}
+.mslot.lose{opacity:.35}
+.mslot .s{margin-left:auto;font-size:1rem;opacity:.8}
+.vs{text-align:center;color:var(--gold);font-weight:900}
+.finalbox{text-align:center}
+
+/* arena */
+.arena{flex:1;display:grid;grid-template-columns:1fr 1.8fr 1fr;gap:1.2rem;align-items:center}
+.fighter{display:flex;flex-direction:column;align-items:center;gap:.6rem;text-align:center}
+.fighter .char{width:13rem;height:13rem}
+.fighter.r .char svg,.fighter.r .char img{transform:scaleX(-1)}
+.fighter .fname{font-size:1.5rem;font-weight:900}
+.hp{width:100%;display:flex;gap:.3rem}
+.hp i{flex:1;height:1.4rem;border-radius:.3rem;background:#ffffff18;border:2px solid #fff4}
+.hp i.on{background:linear-gradient(180deg,#7dff9e,#1fb556);border-color:#bfffcf}
+.hp.low i.on{background:linear-gradient(180deg,#ff9a9a,#e0304d)}
+.lungeR .char{animation:lungeR .55s ease-in-out}
+.lungeL .char{animation:lungeL .55s ease-in-out}
+@keyframes lungeR{50%{transform:translateX(9rem) scale(1.15) rotate(10deg)}}
+@keyframes lungeL{50%{transform:translateX(-9rem) scale(1.15) rotate(-10deg)}}
+.hurt .char{animation:hurt .6s .25s}
+@keyframes hurt{20%,60%{translate:-.8rem 0;filter:brightness(3) drop-shadow(0 0 1rem red)}40%,80%{translate:.8rem 0}}
+.ko{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;background:#000b;z-index:20;opacity:0;animation:fadein .5s .9s forwards}
+.ko .char{width:16rem;height:16rem}
+.ko h1{font-size:4.5rem;color:var(--gold);margin:0}
+@keyframes fadein{to{opacity:1}}
+.aq{display:flex;flex-direction:column;gap:.8rem}
+.aq .qtext{font-size:2rem}
+.aq .opt{font-size:1.3rem}
+
+/* ending */
+.end{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;text-align:center}
+.end .char{width:18rem;height:18rem}
+.end h1{font-size:4rem;margin:0}
+.podium{display:flex;gap:1rem;align-items:flex-end}
+.podium .p{display:flex;flex-direction:column;align-items:center;gap:.3rem;font-weight:900;padding:.6rem 1rem;border-radius:.8rem;background:#ffffff12;border-top:.4rem solid var(--c)}
+.podium .p .char{width:4rem;height:4rem}
+
+/* modal */
+.modal-bg{position:fixed;inset:0;background:#000a;z-index:100;display:flex;align-items:center;justify-content:center;padding:2rem}
+.modal{max-width:min(92vw,70rem);width:100%;max-height:90vh;overflow:auto}
+.tabs{display:flex;gap:.4rem;margin-bottom:1rem;flex-wrap:wrap}
+.tabs .btn.on{background:var(--gold);color:#2b2200}
+textarea.ed{width:100%;height:45vh;background:#05061a;border:2px solid var(--line);border-radius:.7rem;padding:.8rem;font-family:ui-monospace,Consolas,monospace;font-size:.85rem;line-height:1.6;white-space:pre;overflow:auto}
+.err{color:var(--bad);font-weight:800;white-space:pre-wrap}
+.ok{color:var(--good);font-weight:800}
+.set-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}
+.set-grid .panel{padding:.8rem}
+.set-grid input[type=text],.set-grid input[type=number]{width:100%;padding:.35em;border-radius:.5rem;border:2px solid var(--line);background:#0006}
+.help{line-height:1.7}
+.help td,.help th{padding:.3rem .6rem;border-bottom:1px solid #ffffff20;text-align:left;vertical-align:top}
+.toast{position:fixed;left:50%;top:5rem;transform:translateX(-50%);z-index:200;background:var(--gold);color:#2b2200;font-weight:900;padding:.7rem 1.6rem;border-radius:.8rem;font-size:1.3rem;box-shadow:0 .5rem 1rem #000a;animation:toast 2.6s forwards}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,-1rem)}10%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+.banner{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.banner div{font-size:4rem;font-weight:900;padding:1rem 3rem;border-radius:1rem;background:#000c;border:.3rem solid var(--c,#fff);color:var(--c,#fff);animation:bannerIn 1.8s forwards}
+@keyframes bannerIn{0%{transform:scale(.3);opacity:0}15%{transform:scale(1.1);opacity:1}25%,80%{transform:scale(1);opacity:1}100%{transform:scale(1.2);opacity:0}}
+canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:150}
+kbd{background:#fff2;border-radius:.3rem;padding:0 .4em;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<canvas id="fx"></canvas>
+<script>
+"use strict";
+/* ============================================================
+   사이언스 리그 : 4개의 세계  —  교실 전자칠판용 스토리 토너먼트 게임
+   파일 하나로 동작. 인터넷 없이 열어도 됨. 진행 상황은 이 브라우저에 자동 저장.
+   ============================================================ */
+
+const ORDER = ['newdong','molbing','banarung','muam'];
+const CHARS = {
+  newdong: {name:'뉴동이', field:'물리학 · 운동',    color:'#3b8bff', ability:'정답 점수 2배',
+            desc:'문제를 연 뒤, 정답 공개 전에 사용. 이번 문제를 맞히면 점수 2배 (대결에서는 공격 2칸).'},
+  molbing: {name:'몰빙이', field:'화학 · 변화',      color:'#a259ff', ability:'문제 바꾸기',
+            desc:'정답 공개 전에 사용. 지금 문제를 같은 스테이지의 다른 문제로 바꾼다.'},
+  banarung:{name:'바나룽', field:'생명과학 · 회복',  color:'#6fcf1f', ability:'오답 재도전',
+            desc:'정답 공개 뒤, 틀렸을 때 사용. 10초 동안 한 번 더 답할 기회 — 맞히면 선생님이 정답 처리.'},
+  muam:    {name:'무암이', field:'지구과학 · 방어',  color:'#ff8a2a', ability:'방패 (감점 1회 무효)',
+            desc:'아무 때나 사용. 방패를 장착해 다음 감점(★도전 카드 오답, 대결에서 받는 공격) 1번을 막는다.'},
+};
+const STAGES = [
+  {id:'s1', no:'STAGE 01', name:'기억의 도서관',   sub:'선생님 TMI 퀴즈',           icon:'📚', type:'quiz', points:10, color:'#2fa6d8', x:12, y:70},
+  {id:'s2', no:'STAGE 02', name:'혼돈의 미궁',     sub:'넌센스 · 초성 퀴즈',        icon:'🌀', type:'quiz', points:10, color:'#9b4fd8', x:32, y:32},
+  {id:'s3', no:'STAGE 03', name:'역학의 실험실',   sub:'역학과 에너지 · 결과 예측', icon:'⚗️', type:'quiz', points:20, color:'#2f9e5a', x:52, y:68},
+  {id:'s4', no:'STAGE 04', name:'에너지의 경기장', sub:'교실 미니게임',             icon:'🏟️', type:'mini', color:'#d8762f', x:71, y:30},
+  {id:'final', no:'FINAL', name:'에너지 코어',     sub:'토너먼트 대결',             icon:'💠', type:'tour', color:'#3a6cf0', x:89, y:64},
+];
+const RANK_PTS = [40,30,20,10];
+
+/* ---------------- 기본 문제 (설정 → 문제 편집에서 바꿀 수 있음) ----------------
+   형식:  분류 | 문제 | 보기(; 로 구분, 주관식이면 비움) | 정답 | 해설 | ★(도전 카드면)
+   정답에 ??? 를 넣으면 "선생님이 직접 공개" 문제로 표시됨.                          */
+const DEFAULT_TEXT = {
+s1:
+`# 선생님 TMI — 정답(???)과 보기를 선생님에 맞게 고쳐 주세요. ??? 그대로 두면 정답 공개 때 "선생님이 직접 발표!"로 나옵니다.
+TMI | 선생님의 MBTI는? | ISTJ ; ENFP ; INTP ; ESFJ | ??? | |
+TMI | 선생님이 가장 좋아하는 음식은? | 떡볶이 ; 삼겹살 ; 초밥 ; 마라탕 | ??? | |
+TMI | 선생님이 고등학생 때 가장 좋아했던 과목은? | 물리 ; 수학 ; 체육 ; 국어 | ??? | |
+TMI | 선생님이 물리 교사가 아니었다면 선택했을 직업은? | 연구원 ; 유튜버 ; 요리사 ; 운동선수 | ??? | |
+TMI | 선생님이 대학생 때 연구(공부)했던 주제는? | 천체 물리 ; 반도체 ; 물리 교육 ; 양자 컴퓨터 | ??? | |
+TMI | 선생님이 요즘 가장 빠져 있는 것은? | 운동 ; 게임 ; 드라마 ; 여행 | ??? | |
+TMI | 선생님이 가장 좋아하는 물리 법칙은? | 관성 법칙 ; 가속도 법칙 ; 작용 반작용 법칙 ; 에너지 보존 법칙 | ??? | |
+TMI | 뉴동이·몰빙이·바나룽·무암이 중 선생님이 가장 먼저 만든 캐릭터는? | 뉴동이 ; 몰빙이 ; 바나룽 ; 무암이 | ??? | |
+TMI | 선생님의 주말 아침 기상 시간은? | 6시 전 ; 7~8시 ; 9~10시 ; 11시 이후 | ??? | |
+TMI | 선생님이 수업 시간에 가장 자주 하는 말은? | | ??? | 팀별로 적어서 들기! 가장 비슷한 팀 정답 |`,
+s2:
+`넌센스 | 세상에서 가장 가난한 왕은? | | 최저임금 | 최저 + 임금(왕) |
+넌센스 | 왕이 넘어지면? | | 킹콩 | 킹(왕)이 '콩!' 하고 넘어짐 |
+넌센스 | 세상에서 가장 빠른 닭은? | | 후다닥 | 후다'닭' |
+넌센스 | 바나나가 웃으면? | | 바나나킥 | 킥킥! |
+넌센스 | 오리가 얼면? | | 언덕 | 언 + 덕(duck) |
+넌센스 | 소가 노래하면? | | 소송 | 소 + 송(song) |
+넌센스 | 미소의 반대말은? | | 당기소 | '미'소 ↔ '당기'소. 미는 힘의 반대는 당기는 힘! |
+넌센스 | 자동차를 톡 치면? | | 카톡 | 카(car) + 톡 |
+넌센스 | 깨뜨리고도 칭찬받는 것은? | | 신기록 | |
+넌센스 | 아홉 명의 자식을 세 글자로 하면? | | 아이구 | 아이 + 9 |
+넌센스 | 세상에서 가장 추운 바다는? | | 썰렁해 | 썰렁 + 해(海) |
+초성 | [초성] ㄱㅅㄷ\\n힌트: 단위 시간 동안 속도가 변한 정도 | | 가속도 | |
+초성 | [초성] ㅇㄷㄹ\\n힌트: 질량 × 속도 | | 운동량 | |
+초성 | [초성] ㅁㅊㄹ\\n힌트: 병뚜껑 컬링에서 병뚜껑을 멈추게 하는 힘 | | 마찰력 | |
+초성 | [초성] ㄱㅅ\\n힌트: 버스가 급정거하면 몸이 앞으로 쏠리는 이유 | | 관성 | |
+초성 | [초성] ㅁㅇㅇㄹ\\n힌트: 질량을 가진 모든 물체 사이에 작용하는 힘 | | 만유인력 | |
+초성 | [초성] ㅊㄱㄹ\\n힌트: 힘 × 힘이 작용한 시간 | | 충격량 | |`,
+s3:
+`# 공기 저항은 무시, 중력 가속도 g = 10 m/s²
+운동 에너지 | 질량이 같은 두 물체 A, B의 속력이 각각 v, 2v이다. B의 운동 에너지는 A의 몇 배일까? | 2배 ; 4배 ; 8배 ; 같다 | 4배 | Eₖ = ½mv² → 속력이 2배면 운동 에너지는 2² = 4배 |
+뉴턴 법칙 | 엘리베이터가 위쪽으로 가속하며 출발할 때, 안에 놓인 체중계의 눈금은? | 줄어든다 ; 그대로다 ; 늘어난다 ; 0이 된다 | 늘어난다 | 위로 가속하려면 알짜힘이 위쪽 → 수직 항력 N = m(g + a) > mg |
+자유 낙하 | 진공 속에서 볼링공과 깃털을 같은 높이에서 동시에 놓으면? | 볼링공이 먼저 ; 깃털이 먼저 ; 동시에 떨어진다 ; 깃털은 떠 있다 | 동시에 떨어진다 | 공기 저항이 없으면 질량과 관계없이 가속도는 g로 같다 |
+포물선 운동 | 같은 높이에서 공 A는 수평으로 던지고, 공 B는 가만히 놓았다. 먼저 땅에 닿는 공은? | A ; B ; 동시에 닿는다 ; 던진 속력에 따라 다르다 | 동시에 닿는다 | 연직 방향 운동은 둘 다 처음 속도 0인 자유 낙하로 같다 |
+포물선 운동 | 비스듬히 던진 공이 가장 높은 지점에 있을 때 옳은 것은? | 속도 0, 가속도 0 ; 속도 0, 가속도 g ; 속도는 수평 성분만 있음, 가속도 g ; 속도는 수평 성분만 있음, 가속도 0 | 속도는 수평 성분만 있음, 가속도 g | 최고점에서는 연직 속도만 0. 중력은 계속 작용하므로 가속도는 아래로 g |
+역학적 에너지 | 마찰 없는 미끄럼틀의 높이 5 m 지점에서 정지 상태로 출발하면, 바닥에서의 속력은? | 5 m/s ; 10 m/s ; 25 m/s ; 50 m/s | 10 m/s | mgh = ½mv² → v = √(2gh) = √(2×10×5) = 10 m/s |
+원운동 | 등속 원운동을 하는 물체의 가속도 방향은? | 운동하는 방향 ; 원의 중심 방향 ; 원의 바깥 방향 ; 가속도가 없다 | 원의 중심 방향 | 속력은 일정해도 속도 방향이 계속 바뀜 → 구심 가속도 |
+케플러 법칙 | 어떤 행성의 궤도 긴반지름이 다른 행성의 4배이다. 공전 주기는 몇 배일까? | 2배 ; 4배 ; 8배 ; 16배 | 8배 | 케플러 제3법칙 T² ∝ a³ → T ∝ 4^(3/2) = 8 | ★
+탄성 에너지 | 용수철이 늘어난 길이를 2배로 하면 탄성 퍼텐셜 에너지는? | 2배 ; 4배 ; ½배 ; 변화 없다 | 4배 | Eₚ = ½kx² → x가 2배면 4배 |
+충격량 | 자동차 에어백이 탑승자를 보호하는 원리는? | 충격량을 0으로 만든다 ; 충돌 시간을 늘려 평균 힘을 줄인다 ; 운동량을 늘린다 ; 질량을 줄인다 | 충돌 시간을 늘려 평균 힘을 줄인다 | 충격량 = 평균 힘 × 시간. 운동량 변화(충격량)가 같을 때 시간이 길면 평균 힘이 작다 |
+운동량 보존 | 마찰 없는 얼음 위에 정지해 있던 학생(50 kg)과 선생님(100 kg)이 서로 밀었다. 학생이 2 m/s로 밀려났다면 선생님의 속력은? | 0.5 m/s ; 1 m/s ; 2 m/s ; 4 m/s | 1 m/s | 처음 운동량 0 → 50×2 = 100×v → v = 1 m/s (반대 방향) | ★
+단진자 | 줄의 길이는 그대로 두고 추의 질량만 2배로 하면 단진자의 주기는? (진폭은 작다) | 2배 ; ½배 ; √2배 ; 변화 없다 | 변화 없다 | T = 2π√(L/g) → 주기는 질량과 관계없다 | ★
+자유 낙하 | 정지 상태에서 자유 낙하하는 물체가 2초 동안 떨어진 거리는? | 5 m ; 10 m ; 20 m ; 40 m | 20 m | s = ½gt² = ½×10×2² = 20 m |
+열역학 | 열효율 100%인 열기관을 만들 수 없는 것과 관련된 법칙은? | 열역학 제1법칙 ; 열역학 제2법칙 ; 뉴턴 운동 제1법칙 ; 운동량 보존 법칙 | 열역학 제2법칙 | 열기관은 흡수한 열의 일부를 반드시 저열원으로 내보낸다 |
+원운동 | 국제우주정거장 안의 우주인이 둥둥 떠 있는 이유는? | 중력이 0이라서 ; 공기가 없어서 ; 우주정거장과 함께 지구를 향해 자유 낙하하고 있어서 ; 원심력이 중력보다 커서 | 우주정거장과 함께 지구를 향해 자유 낙하하고 있어서 | 그 높이에서도 중력은 지표의 약 90%. 우주인과 정거장이 같은 가속도로 함께 떨어지니 떠 보인다 |
+뉴턴 법칙 | 연직 위로 던진 공이 최고점에서 순간 멈췄을 때 공의 가속도는? | 0 ; 위쪽으로 g ; 아래쪽으로 g ; 점점 커진다 | 아래쪽으로 g | 속도가 0인 순간에도 중력은 작용한다 |`,
+final:
+`# 대결 문제: 빠르게 풀 수 있는 O/X·계산·단답. g = 10 m/s²
+O/X | 마찰 없는 수평면에서 등속 직선 운동하는 물체에 작용하는 알짜힘은 0이다. | O ; X | O | 뉴턴 운동 제1법칙(관성 법칙) |
+O/X | 공기 저항이 없으면 무거운 물체일수록 자유 낙하 가속도가 크다. | O ; X | X | 질량과 관계없이 g로 같다 |
+O/X | 사람이 벽을 밀면 벽도 사람을 같은 크기의 힘으로 민다. | O ; X | O | 작용 반작용 법칙 |
+O/X | 같은 높이로 물체를 들어 올릴 때 마찰 없는 빗면을 쓰면 해 주는 일의 양이 줄어든다. | O ; X | X | 힘은 줄지만 이동 거리가 늘어 일의 양은 같다 |
+O/X | 마찰이 있으면 역학적 에너지는 보존되지 않는다. | O ; X | O | 일부가 열 등으로 바뀐다 (전체 에너지는 보존) |
+O/X | 등속 원운동은 속력이 일정하므로 가속도가 0이다. | O ; X | X | 방향이 바뀌므로 구심 가속도가 있다 |
+O/X | 달에 가면 내 질량이 지구에서의 약 1/6이 된다. | O ; X | X | 질량은 그대로, 무게가 약 1/6 |
+O/X | 같은 충격량을 받을 때 충돌 시간이 길수록 평균 힘은 작다. | O ; X | O | 충격량 = 평균 힘 × 시간 |
+O/X | 완전 탄성 충돌에서는 두 물체의 운동 에너지 합이 보존된다. | O ; X | O | |
+O/X | 지구가 사과를 당기는 힘보다 사과가 지구를 당기는 힘이 더 작다. | O ; X | X | 작용 반작용 → 크기가 같다 |
+O/X | 지구 둘레를 원 궤도로 도는 인공위성은 궤도 반지름이 클수록 공전 속력이 느리다. | O ; X | O | v = √(GM/r) |
+계산 | 질량 2 kg인 물체가 3 m/s로 운동한다. 운동량의 크기는? | | 6 kg·m/s | p = mv |
+계산 | 질량 2 kg인 물체가 3 m/s로 운동한다. 운동 에너지는? | | 9 J | ½ × 2 × 3² = 9 J |
+계산 | 질량 1 kg인 물체를 2 m 들어 올렸다. 중력 퍼텐셜 에너지 증가량은? | | 20 J | mgh = 1 × 10 × 2 |
+계산 | 연직 위로 20 m/s로 던진 공이 최고점에 도달하는 데 걸리는 시간은? | | 2초 | v = v₀ − gt → 0 = 20 − 10t |
+단답 | 1초 동안 하는 일의 양(일률)의 단위는? | | W (와트) | 1 W = 1 J/s |
+단답 | 운동량의 단위는? | | kg·m/s (또는 N·s) | |
+단답 | 일의 단위 J(줄)은 N(뉴턴)과 어떤 단위의 곱일까? | | m (미터) | 1 J = 1 N·m |`,
+mini:
+`# 미니게임 형식:  이름 | 방법 | 관련 개념 | 제한 시간(초) | 도구(stopwatch / ruler / 비움)
+10초의 감각 | 팀 대표 1명이 화면을 보지 않고 마음속으로 10초를 센다. 선생님이 '시작'을 누르고, 대표가 '멈춰!'라고 외치면 정지. 10초에 가장 가까운 팀이 승리! | 시간 측정 · 오차 | 90 | stopwatch
+자 떨어뜨리기 | 짝이 30 cm 자의 0 눈금이 아래로 오게 들고 있다가 예고 없이 놓으면, 대표가 엄지·검지로 잡는다. 잡은 눈금(cm)이 작을수록 반응이 빠르다! | 자유 낙하  d = ½gt² | 120 | ruler
+병뚜껑 컬링 | 책상 한쪽 끝에서 병뚜껑을 손가락으로 튕겨 반대편 목표선에 가장 가깝게 멈추게 한다. 책상 밖으로 떨어지면 실격! 팀당 2번 | 마찰력 · 운동 에너지 → 열에너지 | 120 |
+종이 다리 | A4 종이 한 장만 (접기 가능, 테이프 금지) 써서 10 cm 떨어진 두 책을 잇는 다리를 만들고, 동전을 가장 많이 올린 팀이 승리! | 구조 · 힘의 분산 | 180 |
+동전 쌓기 | 제한 시간 동안 동전을 한 줄로 가장 높이 쌓는다. 무너지면 남은 개수로! | 무게중심 · 안정성 | 60 |
+종이공 농구 | 3 m 떨어진 휴지통에 종이공 5개를 던져 가장 많이 넣은 팀이 승리! | 포물선 운동 | 90 |`
+};
+
+/* ---------------- 스토리 ---------------- */
+const SCRIPTS = {
+  prologue: [
+    ['core','……시스템 재부팅 완료.\n여기는 과학 세계의 심장, 「에너지 코어」.'],
+    ['core','시험이 끝난 날, 누군가 "이제 공부 끝!"이라고 외친 순간…\n코어가 네 조각으로 깨져 버렸다.'],
+    ['core','조각은 네 개의 세계로 흩어졌다.\n모두 되찾지 못하면 과학 세계는 멈추고 만다.'],
+    ['newdong','외부에서 힘이 작용하지 않으면 멈춘 건 계속 멈춰 있지… 그게 관성!\n그러니까 우리가 힘이 되어 주자!'],
+    ['molbing','부글부글… 조각을 되찾으면 세계가 다시 반응하기 시작할 거야.\n실험 정신, 준비됐지?'],
+    ['banarung','망가진 세계는 내가 회복시킬게.\n틀려도 괜찮아, 다시 하면 되니까!'],
+    ['muam','단단하게 버티는 건 자신 있어.\n어떤 공격도 막아 내지.'],
+    ['core','네 개의 스테이지를 통과하고, 마지막 「에너지 리그」에서 코어의 주인이 결정된다.\n탐험대여 — 출발하라!'],
+  ],
+  intro_s1: [
+    ['core','첫 번째 조각은 「기억의 도서관」에 있다.\n이곳의 책은 모두 한 사람에 대한 기록…'],
+    ['newdong','바로 우리 물리 선생님이잖아?!\n선생님을 얼마나 잘 아는지 시험하는 곳이래!'],
+    ['core','규칙: 모든 팀이 동시에 답을 적어 든다. 맞힌 팀은 모두 10점.'],
+  ],
+  intro_s2: [
+    ['core','두 번째 조각은 말장난과 수수께끼로 뒤틀린 「혼돈의 미궁」.'],
+    ['molbing','머리를 말랑말랑하게!\n정답은 생각보다 엉뚱할지도 몰라~'],
+    ['core','규칙: 넌센스와 초성 퀴즈. 맞힌 팀은 모두 10점.'],
+  ],
+  intro_s3: [
+    ['core','세 번째 조각은 「역학의 실험실」.\n뉴턴의 법칙이 문을 지키고 있다.'],
+    ['muam','★ 도전 카드는 40점이지만, 틀리면 20점 감점이야.\n내 방패가 필요할걸?'],
+    ['core','규칙: 일반 카드 20점. 정답 공개 전에 팀끼리 충분히 토론할 것!'],
+  ],
+  intro_s4: [
+    ['core','네 번째 조각은 「에너지의 경기장」.\n이번엔 머리가 아니라 몸으로 증명하라!'],
+    ['banarung','다들 자리에서 일어나!\n실제로 움직여서 이기는 거야!'],
+    ['core','규칙: 미니게임마다 1위 40점, 2위 30점, 3위 20점, 4위 10점.'],
+  ],
+  intro_final: [
+    ['core','네 조각이 모두 모였다… 하지만 코어는 단 하나의 탐험대만을 주인으로 인정한다.'],
+    ['core','지금까지의 점수로 대진이 정해진다.\n1위 vs 4위, 2위 vs 3위!'],
+    ['core','대결 규칙: 문제를 맞히면 상대에게 공격!\n체력이 먼저 0이 되는 팀이 탈락한다.'],
+    ['newdong','특수 능력도 다시 충전됐대!\n이제 진짜 승부다!'],
+  ],
+  outro_s1: [['core','기억의 조각 획득! (1/4)\n선생님에 대해 조금 더 알게 되었다.']],
+  outro_s2: [['core','혼돈의 조각 획득! (2/4)\n미궁이 잠잠해졌다.']],
+  outro_s3: [['core','역학의 조각 획득! (3/4)\n실험실의 문이 열렸다.']],
+  outro_s4: [['core','에너지의 조각 획득! (4/4)\n이제 코어가 있는 곳으로 가자.']],
+};
+const ENDINGS = {
+  newdong:  ['newdong','우리가 해냈어! 코어가 다시 돌기 시작했어.\n운동 상태를 바꾸려면 힘이 필요하지 — 오늘은 너희가 그 힘이었어!'],
+  molbing:  ['molbing','세계가 다시 반응하기 시작했어!\n너희의 열정이 최고의 촉매였어. 부글부글~!'],
+  banarung: ['banarung','과학 세계가 회복됐어!\n서로 도와준 팀워크가 가장 큰 에너지였어.'],
+  muam:     ['muam','끝까지 버틴 자가 이긴다!\n단단한 지반 위에 코어를 다시 세웠어.'],
+};
+const ENDING_TAIL = [
+  ['core','에너지는 사라지지 않는다. 형태만 바뀔 뿐.\n오늘의 즐거움이 너희의 진로 탐구 에너지로 바뀌기를.'],
+  ['core','— 사이언스 리그 : 4개의 세계 —\nTHE END'],
+];
+
+/* ---------------- 상태 ---------------- */
+const KEY='sciLeague.v1', KEYQ='sciLeague.q.v1', KEYI='sciLeague.img.v1';
+function freshState(){
+  return {screen:'title', stage:null,
+    teams:ORDER.map(id=>({id, name:CHARS[id].name+' 팀', score:0, used:false, shield:false})),
+    charName:{}, done:{}, seen:{}, used:{s1:[],s2:[],s3:[],final:[],mini:[]},
+    cur:null, mg:null, tour:null, dialog:null,
+    settings:{hits:3, recharge:true, sound:true, t:{s1:20,s2:25,s3:45,final:25}}};
+}
+function load(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}}
+let S = load(KEY,null);
+if(!S || !S.teams || S.teams.length!==4) S = freshState();
+S.settings = Object.assign(freshState().settings, S.settings||{});
+let QT = Object.assign({}, DEFAULT_TEXT, load(KEYQ,{}));
+let Q = {}; for(const k in DEFAULT_TEXT) Q[k] = parseSet(QT[k], k==='mini'?'mini':'quiz').out;
+let IMG = load(KEYI,{});
+let HIST = [];
+function save(){ try{localStorage.setItem(KEY, JSON.stringify(S))}catch(e){} }
+function pushHist(){ HIST.push(JSON.stringify(S)); if(HIST.length>40) HIST.shift(); }
+function team(id){ return S.teams.find(t=>t.id===id); }
+function cname(id){ return S.charName[id] || CHARS[id].name; }
+function stage(id){ return STAGES.find(s=>s.id===id); }
+function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function nl(s){ return esc(s).replace(/\\n/g,'\n'); }
+
+function parseSet(text, kind){
+  const out=[], errs=[];
+  String(text||'').split('\n').forEach((line,n)=>{
+    const raw=line.trim(); if(!raw || raw.startsWith('#')) return;
+    const p=raw.split('|').map(s=>s.trim());
+    if(kind==='mini'){
+      if(!p[0]){ errs.push(`${n+1}번째 줄: 이름이 비어 있어요`); return; }
+      out.push({name:p[0], how:p[1]||'', concept:p[2]||'', sec:parseInt(p[3])||60, tool:(p[4]||'').toLowerCase()});
+      return;
+    }
+    if(p.length<4 || !p[1]){ errs.push(`${n+1}번째 줄: "분류 | 문제 | 보기 | 정답" 처럼 | 가 3개 이상 필요해요`); return; }
+    const opts=(p[2]||'').split(';').map(s=>s.trim()).filter(Boolean);
+    const ans=p[3]||'';
+    if(!ans) errs.push(`${n+1}번째 줄: 정답이 비어 있어요 (모르면 ??? 라고 적기)`);
+    else if(opts.length && !ans.includes('???') && !opts.includes(ans) && !/^[1-9]$/.test(ans))
+      errs.push(`${n+1}번째 줄: 정답 "${ans}" 이(가) 보기 중에 없어요 (보기 글자와 똑같이 적거나 번호로 적기)`);
+    out.push({cat:p[0]||'문제', q:p[1], opts, ans, exp:p[4]||'', risk:/★|도전/.test(p[5]||'')});
+  });
+  return {out,errs};
+}
+function correctIdx(q){
+  if(!q.opts.length) return -1;
+  if(/^[1-9]$/.test(q.ans) && !q.opts.includes(q.ans)) return parseInt(q.ans)-1;
+  return q.opts.indexOf(q.ans);
+}
+function ansText(q){ const i=correctIdx(q); return i>=0? q.opts[i] : q.ans; }
+
+/* ---------------- 캐릭터 그림 ---------------- */
+function eyes(y=56,dx=13){
+  return `<ellipse cx="${50-dx}" cy="${y}" rx="6.5" ry="7.5" fill="#fff"/><ellipse cx="${50+dx}" cy="${y}" rx="6.5" ry="7.5" fill="#fff"/>
+  <circle cx="${51-dx}" cy="${y+1}" r="3.6" fill="#1a1a2e"/><circle cx="${51+dx}" cy="${y+1}" r="3.6" fill="#1a1a2e"/>
+  <circle cx="${52.5-dx}" cy="${y-.8}" r="1.3" fill="#fff"/><circle cx="${52.5+dx}" cy="${y-.8}" r="1.3" fill="#fff"/>
+  <ellipse cx="${50-dx-5}" cy="${y+10}" rx="4" ry="2.4" fill="#ff7aa8" opacity=".6"/><ellipse cx="${50+dx+5}" cy="${y+10}" rx="4" ry="2.4" fill="#ff7aa8" opacity=".6"/>
+  <path d="M${45} ${y+11} q5 5 10 0" stroke="#1a1a2e" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+}
+const SVG = {
+  newdong:`<svg viewBox="0 0 100 100"><path d="M8 50h10M5 62h12M9 74h9" stroke="#9cc6ff" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="54" cy="60" r="33" fill="#3b8bff"/><circle cx="54" cy="60" r="33" fill="url(#gN)"/>
+    <defs><radialGradient id="gN" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="54" cy="21" r="9" fill="#ff4a5a"/><path d="M54 13q2-6 7-7" stroke="#6b3b1b" stroke-width="2.5" fill="none"/><path d="M57 12q8-4 11 2q-7 3-11-2z" fill="#4cd964"/>
+    <g transform="translate(4 2)">${eyes()}</g></svg>`,
+  molbing:`<svg viewBox="0 0 100 100"><circle cx="40" cy="12" r="4" fill="#d8b8ff"/><circle cx="56" cy="7" r="3" fill="#d8b8ff"/><circle cx="62" cy="17" r="2.4" fill="#d8b8ff"/>
+    <path d="M38 22h24v14l22 42q4 12-10 12H26q-14 0-10-12l22-42z" fill="#a259ff"/>
+    <path d="M38 22h24v14l22 42q4 12-10 12H26q-14 0-10-12l22-42z" fill="url(#gM)"/>
+    <defs><linearGradient id="gM" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+    <rect x="34" y="18" width="32" height="7" rx="3" fill="#7a3fd0"/><path d="M22 74q28 -10 56 0" stroke="#e7d2ff" stroke-width="3" fill="none" opacity=".7"/>
+    ${eyes(60,12)}</svg>`,
+  banarung:`<svg viewBox="0 0 100 100"><path d="M30 30q-14-18 4-26q10 12-4 26z" fill="#3fa30f"/><path d="M70 30q14-18-4-26q-10 12 4 26z" fill="#3fa30f"/>
+    <path d="M50 22q-2-12 8-16" stroke="#3fa30f" stroke-width="3" fill="none"/><path d="M57 8q10-4 12 4q-8 3-12-4z" fill="#9be35a"/>
+    <path d="M50 24c26 0 36 20 36 40c0 18-16 28-36 28s-36-10-36-28c0-20 10-40 36-40z" fill="#6fcf1f"/>
+    <path d="M50 24c26 0 36 20 36 40c0 18-16 28-36 28s-36-10-36-28c0-20 10-40 36-40z" fill="url(#gB)"/>
+    <defs><radialGradient id="gB" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+    <path d="M38 86q12 6 24 0" stroke="#4a9a12" stroke-width="2" fill="none"/>${eyes(58,13)}</svg>`,
+  muam:`<svg viewBox="0 0 100 100"><path d="M18 50l12-26 26-10 24 12 10 30-8 26-28 10-26-8-12-18z" fill="#ff8a2a"/>
+    <path d="M18 50l12-26 26-10 24 12 10 30-8 26-28 10-26-8-12-18z" fill="url(#gR)"/>
+    <defs><linearGradient id="gR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient></defs>
+    <path d="M30 24l8 12-4 8M80 26l-8 8 2 8" stroke="#b34f0c" stroke-width="2" fill="none"/>
+    <circle cx="28" cy="70" r="2" fill="#b34f0c"/><circle cx="76" cy="72" r="2.4" fill="#b34f0c"/><circle cx="70" cy="34" r="1.6" fill="#b34f0c"/>
+    <path d="M36 42l10 3M64 42l-10 3" stroke="#5a2a05" stroke-width="3" stroke-linecap="round"/>${eyes(56,12)}</svg>`,
+  core:`<svg viewBox="0 0 100 100"><defs><linearGradient id="gC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c8ffff"/><stop offset=".5" stop-color="#5aa8ff"/><stop offset="1" stop-color="#6a3cff"/></linearGradient></defs>
+    <circle cx="50" cy="50" r="44" fill="#5aa8ff" opacity=".15"/><path d="M50 6l26 44-26 44-26-44z" fill="url(#gC)" stroke="#fff" stroke-width="2"/>
+    <path d="M50 6v88M24 50h52" stroke="#fff" stroke-width="1" opacity=".5"/><circle cx="50" cy="50" r="6" fill="#fff"/></svg>`,
+};
+function charHTML(id, cls=''){
+  const inner = IMG[id] ? `<img src="${IMG[id]}" alt="">` : SVG[id];
+  return `<span class="char ${cls}">${inner}</span>`;
+}
+
+/* ---------------- 소리 ---------------- */
+let AC=null;
+function tone(f,d,type='square',vol=.07,delay=0){
+  if(!S.settings.sound) return;
+  try{
+    AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+    const t=AC.currentTime+delay, o=AC.createOscillator(), g=AC.createGain();
+    o.type=type; o.frequency.setValueAtTime(f,t);
+    g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    o.connect(g).connect(AC.destination); o.start(t); o.stop(t+d+.02);
+  }catch(e){}
+}
+const SFX={
+  click:()=>tone(880,.05,'square',.04),
+  type:()=>tone(1200+Math.random()*200,.02,'square',.015),
+  correct:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.14,'square',.06,i*.08)),
+  wrong:()=>{tone(220,.25,'sawtooth',.07);tone(160,.4,'sawtooth',.07,.2)},
+  tick:()=>tone(1000,.05,'sine',.12),
+  timeup:()=>{tone(523,.15,'square',.09);tone(392,.15,'square',.09,.15);tone(262,.4,'square',.09,.3)},
+  reveal:()=>{tone(392,.1,'triangle',.1);tone(784,.25,'triangle',.1,.1)},
+  ability:()=>[300,450,600,900,1200].forEach((f,i)=>tone(f,.1,'sawtooth',.04,i*.05)),
+  hit:()=>{tone(120,.2,'sawtooth',.12);tone(80,.3,'square',.1,.05)},
+  block:()=>{tone(1500,.08,'square',.06);tone(1800,.15,'triangle',.06,.06)},
+  fanfare:()=>[[523,.15],[523,.15],[523,.15],[659,.5],[587,.15],[659,.15],[784,.8]].reduce((t,[f,d])=>{tone(f,d,'square',.07,t);tone(f/2,d,'triangle',.06,t);return t+d*.9},0),
+};
+
+/* ---------------- 효과 ---------------- */
+function toast(msg){ const d=document.createElement('div'); d.className='toast'; d.textContent=msg; document.body.appendChild(d); setTimeout(()=>d.remove(),2700); }
+function banner(msg,color){ const d=document.createElement('div'); d.className='banner'; d.innerHTML=`<div style="--c:${color||'#fff'}">${esc(msg)}</div>`; document.body.appendChild(d); setTimeout(()=>d.remove(),1900); }
+function floatAt(el,text,color){
+  if(!el) return; const r=el.getBoundingClientRect(); const d=document.createElement('div');
+  d.className='floater'; d.textContent=text; d.style.color=color; d.style.left=(r.left+r.width/2)+'px'; d.style.top=(r.top)+'px';
+  document.body.appendChild(d); setTimeout(()=>d.remove(),1500);
+}
+const fx=document.getElementById('fx'), fxc=fx.getContext('2d'); let parts=[], fxOn=false;
+function confetti(n=180){
+  fx.width=innerWidth; fx.height=innerHeight;
+  const cols=['#3b8bff','#a259ff','#6fcf1f','#ff8a2a','#ffd447','#fff'];
+  for(let i=0;i<n;i++) parts.push({x:Math.random()*fx.width,y:-20-Math.random()*fx.height*.5,vx:(Math.random()-.5)*4,vy:2+Math.random()*4,r:4+Math.random()*6,a:Math.random()*6,va:(Math.random()-.5)*.3,c:cols[i%cols.length]});
+  if(!fxOn){fxOn=true;requestAnimationFrame(fxLoop);}
+}
+function fxLoop(){
+  fxc.clearRect(0,0,fx.width,fx.height);
+  parts=parts.filter(p=>p.y<fx.height+30);
+  for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.03;p.a+=p.va;fxc.save();fxc.translate(p.x,p.y);fxc.rotate(p.a);fxc.fillStyle=p.c;fxc.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);fxc.restore();}
+  if(parts.length) requestAnimationFrame(fxLoop); else {fxOn=false; fxc.clearRect(0,0,fx.width,fx.height);}
+}
+
+/* ---------------- 타이머 ---------------- */
+const T={left:0,total:0,run:false,h:null,last:-1};
+function timerSet(sec){ timerStop(); T.left=T.total=sec; T.last=-1; drawTimer(); }
+function timerStart(){
+  if(T.run || T.left<=0) return; T.run=true; SFX.click();
+  const t0=performance.now(), left0=T.left;
+  T.h=setInterval(()=>{
+    T.left=Math.max(0,left0-(performance.now()-t0)/1000);
+    const s=Math.ceil(T.left);
+    if(s!==T.last){ T.last=s; if(s<=5 && s>0) SFX.tick(); }
+    drawTimer();
+    if(T.left<=0){ timerStop(); SFX.timeup(); banner('TIME UP!','#ff4d6d'); }
+  },100);
+  drawTimer();
+}
+function timerStop(){ clearInterval(T.h); T.h=null; T.run=false; drawTimer(); }
+function timerToggle(){ T.run? timerStop() : timerStart(); }
+function drawTimer(){
+  const el=document.getElementById('timer'); if(!el) return;
+  el.style.setProperty('--p', T.total? T.left/T.total : 0);
+  el.classList.toggle('low', T.left<=5 && T.left>0);
+  el.querySelector('span').textContent=Math.ceil(T.left);
+  const b=document.getElementById('tbtn'); if(b) b.textContent = T.run? '⏸ 멈춤' : (T.left<=0? '⏱ 끝' : '▶ 시작');
+}
+
+/* ---------------- 화면 그리기 ---------------- */
+const app=document.getElementById('app');
+function render(){
+  save();
+  const scr=S.screen;
+  let body='', bar=['map','board','question','minigame','seeding'].includes(scr);
+  if(scr==='title') body=vTitle();
+  else if(scr==='setup') body=vSetup();
+  else if(scr==='dialog') body=vDialog();
+  else if(scr==='map') body=vMap();
+  else if(scr==='board') body=vBoard();
+  else if(scr==='question') body=vQuestion();
+  else if(scr==='minigame') body=vMinigame();
+  else if(scr==='seeding') body=vSeeding();
+  else if(scr==='arena') body=vArena();
+  else if(scr==='ending') body=vEnding();
+  app.innerHTML = (scr==='title'? '' : vTop()) + `<div class="screen">${body}</div>` + (bar? vScorebar() : '');
+  if(scr==='dialog') startTyping();
+  drawTimer();
+}
+function vTop(){
+  const where = {setup:'탐험대 편성', dialog:'스토리', map:'월드맵', seeding:'에너지 리그 대진표', arena:'에너지 리그 대결', ending:'엔딩'}[S.screen]
+    || (S.stage? `${stage(S.stage).no} · ${stage(S.stage).name}` : '');
+  return `<div class="topbar"><span class="logo">💠 사이언스 리그</span><span class="where">${esc(where)}</span>
+    ${['board','question','minigame','seeding','arena'].includes(S.screen)?`<button class="btn sm ghost" data-a="goMap">🗺 지도</button>`:''}
+    <button class="btn sm ghost" data-a="undo" title="Ctrl+Z">↶ 되돌리기</button>
+    <button class="btn sm ghost" data-a="sound">${S.settings.sound?'🔊':'🔇'}</button>
+    <button class="btn sm ghost" data-a="full" title="F">⛶</button>
+    <button class="btn sm ghost" data-a="settings">⚙ 설정</button></div>`;
+}
+function vScorebar(){
+  return `<div class="scorebar">${S.teams.map(t=>{
+    const c=CHARS[t.id];
+    return `<div class="tchip" id="chip-${t.id}" style="--c:${c.color}">
+      ${t.shield?'<span class="badge" style="left:.6rem">🛡️</span>':''}
+      ${charHTML(t.id)}
+      <div style="min-width:0"><div class="nm">${esc(t.name)}</div>
+        <button class="btn sm ab ${t.used?'ghost':'gold'}" data-a="ability" data-v="${t.id}" ${t.used?'disabled':''} title="${esc(c.desc)}">${t.used?'능력 사용함':'⚡ '+esc(c.ability)}</button></div>
+      <span class="sc">${t.score}</span></div>`;}).join('')}</div>`;
+}
+
+function vTitle(){
+  const hasProgress = S.teams.some(t=>t.score) || Object.keys(S.done).length;
+  return `<div class="title-wrap">
+    <div class="title-sub">SCIENCE LEAGUE</div>
+    <h1 class="title-main">사이언스 리그<br>4개의 세계</h1>
+    <div class="title-chars">${ORDER.map(id=>`<div class="tc" style="color:${CHARS[id].color}">${charHTML(id,'bounce')}<span>${esc(cname(id))}</span></div>`).join('')}</div>
+    <div class="row" style="justify-content:center">
+      ${hasProgress?`<button class="btn big gold" data-a="continue">▶ 이어하기</button><button class="btn big" data-a="newGame">✦ 새 게임</button>`
+                   :`<button class="btn big gold" data-a="newGame">▶ 게임 시작</button>`}
+    </div>
+    <div class="muted blink">역학과 에너지 · 2학년 특별 리그</div>
+    <div class="row" style="justify-content:center"><button class="btn sm ghost" data-a="settings">⚙ 설정 · 문제 편집 · 진행 방법</button><button class="btn sm ghost" data-a="full">⛶ 전체 화면</button></div>
+  </div>`;
+}
+function vSetup(){
+  return `<h2 style="text-align:center;font-size:2.2rem">탐험대 편성</h2>
+  <p class="muted" style="text-align:center;margin:0">팀 이름을 정하고, 특수 능력을 확인하세요. 특수 능력은 <b style="color:var(--gold)">게임 전체에서 1번</b>! (토너먼트 시작 때 다시 충전)</p>
+  <div class="setup-grid">${S.teams.map(t=>{const c=CHARS[t.id]; return `
+    <div class="panel setup-card" style="--c:${c.color}">
+      ${charHTML(t.id,'bounce')}
+      <div style="font-weight:900;font-size:1.4rem;color:${c.color}">${esc(cname(t.id))}</div>
+      <div class="muted">${esc(c.field)}</div>
+      <input type="text" value="${esc(t.name)}" data-in="teamName" data-v="${t.id}" maxlength="14">
+      <div class="ability-box"><b>⚡ ${esc(c.ability)}</b><br>${esc(c.desc)}</div>
+    </div>`}).join('')}</div>
+  <div class="row" style="justify-content:center;margin-top:1rem"><button class="btn big gold" data-a="startAdventure">모험 시작 ▶</button></div>`;
+}
+function scriptOf(key){
+  if(key==='ending'){ const w=S.tour&&S.tour.champion; return [ENDINGS[w]||ENDINGS.newdong, ...ENDING_TAIL]; }
+  return SCRIPTS[key]||[];
+}
+function vDialog(){
+  const d=S.dialog, lines=scriptOf(d.key), ln=lines[d.i]||['core',''];
+  const who=ln[0], color= who==='core'?'#9fe8ff':CHARS[who].color, name= who==='core'?'에너지 코어':cname(who);
+  return `<div class="dlg-screen" data-a="dlgNext">
+    <button class="btn sm ghost dlg-skip" data-a="dlgSkip">건너뛰기 ⏭</button>
+    <div class="dlg-stage">${['core',...ORDER].map(id=>charHTML(id, id===who?'on':'')).join('')}</div>
+    <div class="dlg-box"><div class="dlg-portrait">${charHTML(who)}</div>
+      <div class="dlg-name" style="--c:${color}">${esc(name)}</div>
+      <div class="dlg-text" id="dlgText"></div>
+      <div class="dlg-next blink">${d.i+1}/${lines.length} ▼ 클릭 · Enter</div></div></div>`;
+}
+let typing={h:null,full:'',done:true};
+function startTyping(){
+  const d=S.dialog, ln=scriptOf(d.key)[d.i]; if(!ln) return;
+  let txt=ln[1]; for(const id of ORDER) txt=txt.split('{'+id+'}').join(cname(id));
+  clearInterval(typing.h); typing={full:txt,done:false,i:0};
+  const el=document.getElementById('dlgText');
+  typing.h=setInterval(()=>{ typing.i++; el.textContent=typing.full.slice(0,typing.i); if(typing.i%2) SFX.type();
+    if(typing.i>=typing.full.length){clearInterval(typing.h); typing.done=true;} },32);
+}
+function vMap(){
+  const nextId = (STAGES.find(s=>!S.done[s.id])||{}).id;
+  const nShards = ['s1','s2','s3','s4'].filter(id=>S.done[id]).length;
+  const pts = STAGES.map(s=>`${s.x},${s.y}`).join(' ');
+  return `<div class="map">
+    <svg class="path" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#ffffff40" stroke-width=".8" stroke-dasharray="2 1.5" vector-effect="non-scaling-stroke" style="stroke-width:6px"/></svg>
+    <div class="cores"><span class="muted">코어 조각</span>${[0,1,2,3].map(i=>`<span class="shard ${i<nShards?'on':''}"></span>`).join('')}</div>
+    <div style="position:absolute;left:1rem;top:.5rem"><h2 style="font-size:2rem">🗺 월드맵</h2><div class="muted">스테이지를 눌러 이동 · 순서대로 진행 추천</div></div>
+    ${STAGES.map(s=>`<div class="node ${S.done[s.id]?'done':''} ${s.id===nextId?'next':''}" style="left:${s.x}%;top:${s.y}%;--nc:${s.color}" data-a="enterStage" data-v="${s.id}">
+      <div class="orb">${s.icon}</div><div class="nno">${s.no}</div><div class="nname">${esc(s.name)}</div><div class="nsub">${esc(s.sub)}</div></div>`).join('')}
+  </div>`;
+}
+function vBoard(){
+  const st=stage(S.stage), isMini=st.type==='mini';
+  const list = isMini? Q.mini : Q[st.id];
+  const used = S.used[isMini?'mini':st.id];
+  const left = list.length - used.filter(i=>i<list.length).length;
+  return `<div class="board-head"><span style="font-size:3rem">${st.icon}</span><div><div class="nno" style="color:var(--gold);font-weight:900">${st.no}</div><h2>${esc(st.name)}</h2></div>
+    <span class="chip">${esc(st.sub)}</span>${isMini?'<span class="chip gold">1위 40 · 2위 30 · 3위 20 · 4위 10</span>':`<span class="chip gold">${st.points}점</span>${st.id==='s3'?'<span class="chip bad">★ 도전 카드 40점 / 오답 −20</span>':''}`}
+    <span style="flex:1"></span><span class="muted">남은 카드 ${left}</span>
+    <button class="btn gold" data-a="clearStage">스테이지 클리어 ▶</button></div>
+  ${list.length? '' : '<p class="muted">문제가 없어요. ⚙ 설정 → 문제 편집에서 추가하세요.</p>'}
+  <div class="cards">${list.map((q,i)=> isMini?
+      `<div class="qcard mini ${used.includes(i)?'used':''}" data-a="openMini" data-v="${i}"><div class="num">${esc(q.name)}</div><div class="cat">${esc(q.concept)}</div></div>`
+    : `<div class="qcard ${q.risk?'risk':''} ${used.includes(i)?'used':''}" data-a="openQ" data-v="${i}"><div class="num">${q.risk?'★':i+1}</div><div class="cat">${esc(q.cat)}</div><div class="pts">${q.risk? '도전 '+st.points*2 : st.points}점</div></div>`).join('')}</div>`;
+}
+function optsHTML(q, revealed){
+  if(!q.opts.length) return `<div class="muted" style="font-size:1.4rem">✍️ 팀별로 답을 적어서 들어 주세요!</div>`;
+  const ci=correctIdx(q), L='ABCDEFGH';
+  return `<div class="opts" ${q.opts.length===2?'style="grid-template-columns:1fr 1fr"':''}>${q.opts.map((o,i)=>`<div class="opt ${revealed&&ci>=0?(i===ci?'correct':'dim'):''}">${/^[OX]$/.test(o)? `<span class="L" style="width:3.4rem;height:3.4rem;font-size:2.4rem">${o==='O'?'⭕':'❌'}</span><span style="font-size:2.4rem">${o}</span>` : `<span class="L">${L[i]}</span>${esc(o)}`}</div>`).join('')}</div>`;
+}
+function answerHTML(q){
+  if(q.ans.includes('???')) return `<div class="answer warn"><div class="a">🎤 정답은 선생님이 직접 발표!</div><div class="e">${nl(q.exp)}</div></div>`;
+  return `<div class="answer"><div class="a">정답: ${esc(ansText(q))}</div>${q.exp?`<div class="e">${nl(q.exp)}</div>`:''}</div>`;
+}
+function vQuestion(){
+  const st=stage(S.stage), c=S.cur, q=Q[st.id][c.idx];
+  if(!q){ S.screen='board'; return vBoard(); }
+  const pts = st.points*(q.risk?2:1);
+  return `<div class="qwrap"><div class="qmain">
+      <div class="qtop"><span class="chip">${st.icon} ${esc(st.name)} · ${c.idx+1}번</span><span class="chip">${esc(q.cat)}</span>
+        <span class="chip gold">${pts}점</span>${q.risk?`<span class="chip bad">★ 도전 카드 · 오답 −${st.points}</span>`:''}
+        ${c.double?'<span class="chip" style="background:var(--newdong)">⚡ 뉴동이 팀 2배!</span>':''}</div>
+      <div class="qtext">${nl(q.q)}</div>
+      ${optsHTML(q,c.revealed)}
+      ${c.revealed? answerHTML(q) : ''}
+      ${c.revealed? `<div><div class="muted" style="margin-bottom:.4rem">각 팀 카드를 눌러 표시: <b>✔ 정답</b> → <b>✖ 오답</b> → 표시 없음${q.risk?' (도전 카드는 ✖ 팀 감점)':''}</div>
+        <div class="marks">${S.teams.map(t=>{const m=c.marks[t.id];return `<div class="mark ${m===true?'ok':m===false?'no':''}" style="--c:${CHARS[t.id].color}" data-a="mark" data-v="${t.id}">
+          <div>${esc(t.name)}</div><div class="st">${m===true?'✔':m===false?'✖':'·'}</div></div>`}).join('')}</div></div>`:''}
+    </div>
+    <div class="side">
+      <div class="timer" id="timer"><span>0</span></div>
+      <div class="row" style="justify-content:center"><button class="btn" id="tbtn" data-a="timer">▶ 시작</button><button class="btn ghost" data-a="timerReset" title="타이머 처음으로">↺</button></div>
+      ${!c.revealed? `<button class="btn gold big" data-a="reveal">👀 정답 공개</button>`
+        : `<button class="btn good big" data-a="applyQ">✔ 점수 반영</button>`}
+      <button class="btn ghost" data-a="cancelQ">${c.revealed?'반영 없이 닫기':'카드 덮기'}</button>
+      <div class="muted" style="font-size:.8rem;text-align:center"><kbd>Space</kbd> 타이머 · <kbd>Enter</kbd> 공개/반영</div>
+    </div></div>`;
+}
+function vMinigame(){
+  const g=Q.mini[S.mg.idx]; if(!g){S.screen='board';return vBoard();}
+  const m=S.mg;
+  let tool='';
+  if(g.tool==='stopwatch'){
+    tool=`<div class="panel tool"><h3>⏱ 숨긴 스톱워치</h3>
+      <div class="sw" id="sw">${m.sw.running?'?? . ??':(m.sw.last!=null? m.sw.last.toFixed(2)+'초':'0.00초')}</div>
+      <div class="row" style="justify-content:center">${m.sw.running?`<button class="btn bad big" data-a="swStop">■ 멈춰!</button>`:`<button class="btn good big" data-a="swStart">▶ 시작</button>`}</div>
+      ${m.sw.last!=null&&!m.sw.running?`<div style="text-align:center;margin:.4rem 0">10초와 차이 <b style="color:var(--gold)">${Math.abs(m.sw.last-10).toFixed(2)}초</b> → 누구 기록? ${S.teams.map(t=>`<button class="btn sm" style="background:${CHARS[t.id].color}" data-a="swSave" data-v="${t.id}">${esc(cname(t.id))}</button>`).join(' ')}</div>`:''}
+      <div class="row" style="justify-content:center">${S.teams.map(t=>`<span class="chip" style="border:2px solid ${CHARS[t.id].color}">${esc(cname(t.id))} ${m.rec[t.id]!=null?m.rec[t.id].toFixed(2)+'초':'—'}</span>`).join('')}</div>
+      <div style="text-align:center;margin-top:.6rem"><button class="btn sm gold" data-a="autoRank" data-v="sw">기록으로 순위 자동 입력</button></div></div>`;
+  } else if(g.tool==='ruler'){
+    tool=`<div class="panel tool"><h3>📏 반응 시간 계산기</h3>
+      <div class="muted" style="font-size:.9rem">자가 떨어진 거리 d를 넣으면 t = √(2d / g), g = 9.8 m/s²</div>
+      ${S.teams.map(t=>{const d=m.rec[t.id]; const tt=d!=null&&d>0? Math.sqrt(2*(d/100)/9.8)*1000 : null;
+        return `<div class="rankrow" style="margin:.4rem 0">${charHTML(t.id)}<span class="nm">${esc(t.name)}</span>
+        <input type="number" step="0.1" min="0" placeholder="cm" value="${d??''}" data-in="ruler" data-v="${t.id}"> cm
+        <b style="width:7rem;text-align:right;color:var(--gold)">${tt!=null? Math.round(tt)+' ms':'—'}</b></div>`}).join('')}
+      <div style="text-align:center"><button class="btn sm gold" data-a="autoRank" data-v="ruler">반응 시간으로 순위 자동 입력</button></div></div>`;
+  }
+  return `<div class="board-head"><span style="font-size:3rem">🏟️</span><div><div style="color:var(--gold);font-weight:900">STAGE 04 · 미니게임</div><h2>${esc(g.name)}</h2></div><span class="chip">🔬 ${esc(g.concept)}</span></div>
+  <div class="mg-grid">
+    <div style="display:flex;flex-direction:column;gap:1rem">
+      <div class="panel" style="font-size:1.5rem;line-height:1.6;font-weight:700">${nl(g.how)}</div>
+      ${tool}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:1rem">
+      <div class="row" style="justify-content:center"><div class="timer" id="timer" style="width:8rem;height:8rem;margin:0"><span style="font-size:2.6rem">0</span></div>
+      <button class="btn" id="tbtn" data-a="timer">▶ 시작</button><button class="btn ghost" data-a="timerReset">↺</button></div>
+      <div class="panel ranks"><h3>순위 입력</h3>${S.teams.map(t=>`<div class="rankrow">${charHTML(t.id)}<span class="nm">${esc(t.name)}</span>
+        ${[1,2,3,4].map(r=>`<button class="rb ${m.ranks[t.id]===r?'on':''}" data-a="rank" data-v="${t.id}:${r}">${r}위</button>`).join('')}</div>`).join('')}
+        <div class="muted" style="font-size:.85rem">같은 순위(공동)도 가능 · 순위 없는 팀은 0점</div></div>
+      <div class="row"><button class="btn good big" data-a="applyMini">✔ 점수 반영</button><button class="btn ghost" data-a="cancelMini">닫기</button></div>
+    </div></div>`;
+}
+function slotHTML(id, m, extra=''){
+  if(!id) return `<div class="mslot"><span class="muted">? 대기 중</span></div>`;
+  const t=team(id), cls= m&&m.winner? (m.winner===id?'win':'lose') : '';
+  return `<div class="mslot ${cls}" style="--c:${CHARS[id].color}">${charHTML(id)}<span>${esc(t.name)}</span><span class="s">${extra}</span></div>`;
+}
+function vSeeding(){
+  const tr=S.tour, [m1,m2,mf]=tr.matches;
+  const seedOf=id=>tr.seeds.indexOf(id)+1;
+  const canStart=i=>{const m=tr.matches[i]; return m.a&&m.b&&!m.winner;};
+  return `<div class="board-head"><span style="font-size:3rem">💠</span><div><div style="color:var(--gold);font-weight:900">FINAL</div><h2>에너지 리그 대진표</h2></div>
+    <span class="chip">누적 점수 순위로 시드 결정</span><span style="flex:1"></span>
+    ${tr.champion?`<button class="btn gold big" data-a="toEnding">엔딩 보기 ▶</button>`:''}</div>
+  <div class="bracket">
+    <div style="display:flex;flex-direction:column;gap:3rem">
+      <div class="match"><div class="muted">준결승 1</div>${slotHTML(m1.a,m1,seedOf(m1.a)+'위 · '+team(m1.a).score+'점')}<div class="vs">VS</div>${slotHTML(m1.b,m1,seedOf(m1.b)+'위 · '+team(m1.b).score+'점')}
+        <button class="btn ${canStart(0)?'gold':'ghost'}" data-a="startMatch" data-v="0" ${canStart(0)?'':'disabled'}>${m1.winner?'경기 종료':'⚔ 준결승 1 시작'}</button></div>
+      <div class="match"><div class="muted">준결승 2</div>${slotHTML(m2.a,m2,seedOf(m2.a)+'위 · '+team(m2.a).score+'점')}<div class="vs">VS</div>${slotHTML(m2.b,m2,seedOf(m2.b)+'위 · '+team(m2.b).score+'점')}
+        <button class="btn ${canStart(1)?'gold':'ghost'}" data-a="startMatch" data-v="1" ${canStart(1)?'':'disabled'}>${m2.winner?'경기 종료':'⚔ 준결승 2 시작'}</button></div>
+    </div>
+    <div class="match finalbox"><div style="color:var(--gold);font-weight:900;font-size:1.4rem">🏆 결승</div>${slotHTML(mf.a,mf)}<div class="vs">VS</div>${slotHTML(mf.b,mf)}
+      <button class="btn ${canStart(2)?'gold big':'ghost'}" data-a="startMatch" data-v="2" ${canStart(2)?'':'disabled'}>${mf.winner?'경기 종료':'⚔ 결승 시작'}</button></div>
+    <div class="center" style="gap:.6rem">${tr.champion? `<div style="font-size:1.6rem;font-weight:900;color:var(--gold)">👑 코어의 주인</div>${charHTML(tr.champion,'bounce')}<div style="font-size:1.6rem;font-weight:900">${esc(team(tr.champion).name)}</div>`
+      : `<div style="font-size:5rem">💠</div><div class="muted" style="text-align:center">대결 규칙<br>두 팀 모두 답을 적어 든다<br>맞힌 팀이 상대를 공격 (체력 −1칸)<br>체력 ${S.settings.hits}칸이 먼저 0이 되면 탈락<br>둘 다 맞히면 서로 공격!</div>`}</div>
+  </div>`;
+}
+function hpHTML(hp,max){ return `<div class="hp ${hp<=1?'low':''}">${Array.from({length:max},(_,i)=>`<i class="${i<hp?'on':''}"></i>`).join('')}</div>`; }
+function fighterHTML(id, side, m){
+  const t=team(id), c=CHARS[id];
+  return `<div class="fighter ${side}" id="f-${id}">
+    <div class="fname" style="color:${c.color}">${esc(t.name)} ${t.shield?'🛡️':''} ${m.double===id?'⚡x2':''}</div>
+    ${charHTML(id,'bounce')}
+    ${hpHTML(m.hp[id], S.settings.hits)}
+    <button class="btn sm ${t.used?'ghost':'gold'}" data-a="ability" data-v="${id}" ${t.used?'disabled':''}>${t.used?'능력 사용함':'⚡ '+esc(c.ability)}</button>
+    ${m.revealed && !m.resolved? `<div class="mark ${m.marks[id]===true?'ok':m.marks[id]===false?'no':''}" style="--c:${c.color};width:100%" data-a="amark" data-v="${id}"><div class="st">${m.marks[id]===true?'✔ 정답':m.marks[id]===false?'✖ 오답':'눌러서 채점'}</div></div>`:''}
+  </div>`;
+}
+function vArena(){
+  const tr=S.tour, m=tr.matches[tr.cur], q=Q.final[m.q];
+  const label=['준결승 1','준결승 2','결승'][tr.cur];
+  return `<div class="board-head" style="margin-bottom:.4rem"><span class="chip gold">⚔ ${label}</span><span class="chip">라운드 ${m.round}</span><span style="flex:1"></span>
+    <button class="btn sm ghost" data-a="toSeeding">대진표</button></div>
+  <div class="arena">
+    ${fighterHTML(m.a,'l',m)}
+    <div class="aq">
+      ${q? `<div class="qtop"><span class="chip">${esc(q.cat)}</span></div><div class="qtext">${nl(q.q)}</div>${optsHTML(q,m.revealed)}${m.revealed?answerHTML(q):''}` : '<p>대결 문제가 없어요. 설정에서 추가하세요.</p>'}
+      <div class="row" style="justify-content:center;margin-top:.4rem">
+        <div class="timer" id="timer" style="width:7rem;height:7rem"><span style="font-size:2.2rem">0</span></div>
+        <button class="btn" id="tbtn" data-a="timer">▶ 시작</button>
+        ${!m.revealed? `<button class="btn gold big" data-a="areveal">👀 정답 공개</button>`
+          : !m.resolved? `<button class="btn bad big" data-a="attack">⚔ 공격!</button>`
+          : `<button class="btn gold big" data-a="nextRound">다음 문제 ▶</button>`}
+      </div>
+    </div>
+    ${fighterHTML(m.b,'r',m)}
+  </div>
+  ${m.winner? `<div class="ko">${charHTML(m.winner,'bounce')}<h1>${esc(team(m.winner).name)} 승리!</h1>
+    <button class="btn gold big" data-a="toSeeding">${tr.cur===2?'🏆 우승 확정 — 대진표로':'대진표로 ▶'}</button></div>`:''}`;
+}
+function vEnding(){
+  const w=S.tour.champion, ranks=[...S.teams].sort((a,b)=>b.score-a.score);
+  return `<div class="end">
+    <div style="color:var(--gold);font-weight:900;letter-spacing:.3em">CORE RESTORED</div>
+    ${charHTML(w,'bounce')}
+    <h1 style="color:${CHARS[w].color}">👑 ${esc(team(w).name)} 우승!</h1>
+    <div class="muted">누적 점수</div>
+    <div class="podium">${ranks.map((t,i)=>`<div class="p" style="--c:${CHARS[t.id].color}">${charHTML(t.id)}<span>${esc(t.name)}</span><span style="color:var(--gold)">${t.score}점</span></div>`).join('')}</div>
+    <div class="row"><button class="btn" data-a="replayEnding">엔딩 다시 보기</button><button class="btn ghost" data-a="toTitle">타이틀로</button></div>
+  </div>`;
+}
+
+/* ---------------- 설정 창 ---------------- */
+let setTab='guide', setSet='s1', setMsg='', DRAFT={};
+function openSettings(){ timerStop(); drawSettings(); }
+function closeSettings(){ const m=document.querySelector('.modal-bg'); if(m) m.remove(); render(); }
+function drawSettings(){
+  let m=document.querySelector('.modal-bg'); if(!m){ m=document.createElement('div'); m.className='modal-bg'; document.body.appendChild(m); }
+  const tabs=[['guide','📋 진행 방법'],['questions','📝 문제 편집'],['teams','🎭 캐릭터 · 점수'],['game','⚙ 게임 설정']];
+  let body='';
+  if(setTab==='guide') body=`<div class="help">
+    <h3>50분 진행 예시 (TGT 팀 게임 토너먼트)</h3>
+    <table><tr><th>시간</th><th>활동</th><th>화면</th></tr>
+    <tr><td>5분</td><td>4모둠 편성, 모둠마다 미니 화이트보드(또는 A4)·펜</td><td>탐험대 편성 → 프롤로그</td></tr>
+    <tr><td>8분</td><td>STAGE 01 선생님 TMI (4~5문제)</td><td>기억의 도서관</td></tr>
+    <tr><td>8분</td><td>STAGE 02 넌센스·초성 (5~6문제)</td><td>혼돈의 미궁</td></tr>
+    <tr><td>10분</td><td>STAGE 03 역학과 에너지 (4~5문제, 도전 카드 1장 이상)</td><td>역학의 실험실</td></tr>
+    <tr><td>8분</td><td>STAGE 04 미니게임 1~2개</td><td>에너지의 경기장</td></tr>
+    <tr><td>10분</td><td>준결승 2경기 + 결승 → 엔딩</td><td>에너지 코어</td></tr></table>
+    <p>⏩ 시간이 모자라면 스테이지에서 카드 몇 장만 하고 <b>스테이지 클리어</b>를 누르면 됩니다. 이틀에 나눠도 됩니다(진행 상황이 이 컴퓨터 브라우저에 자동 저장).</p>
+    <h3>문제 진행</h3>
+    <p>카드 선택 → <kbd>Space</kbd> 타이머 → 모든 모둠이 동시에 답을 적어 든다 → <kbd>Enter</kbd> 정답 공개 → 모둠 카드를 눌러 ✔/✖ 표시 → <kbd>Enter</kbd> 점수 반영.<br>
+    잘못 눌렀으면 상단 <b>↶ 되돌리기</b> (<kbd>Ctrl</kbd>+<kbd>Z</kbd>).</p>
+    <h3>특수 능력 (각 1회, 토너먼트 시작 때 다시 충전)</h3>
+    <table>${ORDER.map(id=>`<tr><td style="color:${CHARS[id].color};font-weight:900">${esc(cname(id))}</td><td><b>${esc(CHARS[id].ability)}</b></td><td>${esc(CHARS[id].desc)}</td></tr>`).join('')}</table>
+    <p>하단 점수판 (대결 중엔 캐릭터 아래)의 <b>⚡ 버튼</b>을 누르면 사용됩니다.</p>
+    <h3>다른 반에서 다시 하기</h3>
+    <p>⚙ 게임 설정 → <b>새 반 시작</b> (점수·진행만 초기화, 문제와 캐릭터 그림은 유지).</p>
+    <h3>단축키</h3><p><kbd>Space</kbd> 타이머 · <kbd>Enter</kbd> 대화 넘기기/정답 공개/반영 · <kbd>F</kbd> 전체 화면 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기 · <kbd>Esc</kbd> 설정 닫기</p></div>`;
+  else if(setTab==='questions'){
+    const names={s1:'STAGE 01 선생님 TMI',s2:'STAGE 02 넌센스·초성',s3:'STAGE 03 역학과 에너지',final:'FINAL 대결 문제',mini:'STAGE 04 미니게임'};
+    const fmt = setSet==='mini'? '이름 | 방법 | 관련 개념 | 제한 시간(초) | 도구(stopwatch / ruler / 비움)' : '분류 | 문제 | 보기1 ; 보기2 ; 보기3 ; 보기4 | 정답 | 해설 | ★';
+    body=`<div class="row" style="margin-bottom:.6rem">${Object.keys(names).map(k=>`<button class="btn sm ${k===setSet?'gold':'ghost'}" data-s="set" data-v="${k}">${names[k]} (${Q[k].length})</button>`).join('')}</div>
+      <div class="muted" style="font-size:.85rem;line-height:1.6">한 줄에 한 문제: <code>${esc(fmt)}</code><br>
+      ${setSet==='mini'?'':'보기를 비우면 주관식 · 정답은 보기 글자와 똑같이(또는 번호 1~4) · 정답에 <b>???</b> → "선생님이 직접 발표" · 마지막 칸에 ★ → 도전 카드(STAGE 03에서 2배/오답 감점) · 문제 안 줄바꿈은 \\n · #으로 시작하면 메모'}</div>
+      <textarea class="ed" id="edText" spellcheck="false">${esc(DRAFT[setSet] ?? QT[setSet])}</textarea>
+      <div class="row" style="margin-top:.6rem"><button class="btn good" data-s="saveQ">💾 저장</button><button class="btn ghost" data-s="checkQ">검사만</button><button class="btn ghost" data-s="resetQ">기본 문제로 되돌리기</button>
+      <span style="flex:1"></span><span class="muted" style="font-size:.8rem">저장하면 이 묶음의 '사용한 카드' 표시가 초기화됩니다</span></div>
+      <div id="qmsg" style="margin-top:.4rem">${setMsg}</div>`;
+  }
+  else if(setTab==='teams') body=`<div class="set-grid">${S.teams.map(t=>`<div class="panel" style="border-top:.4rem solid ${CHARS[t.id].color}">
+      <div class="center" style="height:7rem">${charHTML(t.id)}</div>
+      <label class="muted">캐릭터 이름</label><input type="text" value="${esc(cname(t.id))}" data-in="charName" data-v="${t.id}">
+      <label class="muted">팀 이름</label><input type="text" value="${esc(t.name)}" data-in="teamName" data-v="${t.id}">
+      <label class="muted">캐릭터 그림 (PNG·JPG)</label><input type="file" accept="image/*" data-file="${t.id}" style="width:100%;font-size:.8rem">
+      ${IMG[t.id]?`<button class="btn sm ghost" data-s="clearImg" data-v="${t.id}" style="margin-top:.3rem">기본 그림으로</button>`:''}
+      <label class="muted" style="display:block;margin-top:.6rem">점수</label>
+      <div class="row"><button class="btn sm" data-s="adj" data-v="${t.id}:-10">−10</button><b style="font-size:1.5rem;flex:1;text-align:center">${t.score}</b><button class="btn sm" data-s="adj" data-v="${t.id}:10">+10</button></div>
+      <div class="row" style="margin-top:.4rem;font-size:.85rem"><label><input type="checkbox" data-s="usedTog" data-v="${t.id}" ${t.used?'checked':''}> 능력 사용함</label><label><input type="checkbox" data-s="shieldTog" data-v="${t.id}" ${t.shield?'checked':''}> 🛡️</label></div>
+    </div>`).join('')}</div>
+    <p class="muted" style="font-size:.85rem">그림은 이 컴퓨터 브라우저에만 저장됩니다 (배경이 투명한 PNG 추천, 정사각형에 가까울수록 좋아요).</p>`;
+  else if(setTab==='game') body=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+    <div class="panel"><h3>⏱ 제한 시간 (초)</h3>${[['s1','STAGE 01'],['s2','STAGE 02'],['s3','STAGE 03'],['final','대결']].map(([k,n])=>`<div class="row" style="margin:.3rem 0"><span style="width:7rem">${n}</span><input type="number" min="5" max="600" value="${S.settings.t[k]}" data-in="tset" data-v="${k}" style="width:6rem;padding:.3em;border-radius:.4rem;border:2px solid var(--line);background:#0006"></div>`).join('')}</div>
+    <div class="panel"><h3>⚔ 대결</h3>
+      <div class="row" style="margin:.3rem 0"><span style="width:7rem">체력 칸 수</span><input type="number" min="1" max="8" value="${S.settings.hits}" data-in="hits" style="width:6rem;padding:.3em;border-radius:.4rem;border:2px solid var(--line);background:#0006"></div>
+      <label><input type="checkbox" data-s="recharge" ${S.settings.recharge?'checked':''}> 토너먼트 시작 때 특수 능력 다시 충전</label></div>
+    <div class="panel"><h3>🔄 새 반 시작</h3><p class="muted">점수·진행·대진표를 지우고 타이틀로. 문제와 그림은 그대로.</p><button class="btn bad" data-s="newClass">새 반 시작</button></div>
+    <div class="panel"><h3>🧹 토너먼트만 다시</h3><p class="muted">스테이지 점수는 두고 대진표만 새로 짭니다.</p><button class="btn" data-s="resetTour">대진표 초기화</button></div>
+    <div class="panel"><h3>📦 문제 백업</h3><p class="muted">문제 전체를 파일로 저장/불러오기 (다른 컴퓨터로 옮길 때)</p>
+      <div class="row"><button class="btn" data-s="exportQ">내보내기</button><label class="btn ghost">불러오기<input type="file" accept=".json,application/json" data-qimport style="display:none"></label></div></div>
+    <div class="panel"><h3>⚠ 전부 초기화</h3><p class="muted">문제·그림·점수 모두 처음 상태로.</p><button class="btn bad" data-s="wipe">전부 초기화</button></div></div>`;
+  m.innerHTML=`<div class="modal panel"><div class="row" style="margin-bottom:.6rem"><h2 style="flex:1">⚙ 설정</h2><button class="btn ghost" data-s="close">✕ 닫기 (Esc)</button></div>
+    <div class="tabs">${tabs.map(([k,n])=>`<button class="btn sm ${k===setTab?'on':'ghost'}" data-s="tab" data-v="${k}">${n}</button>`).join('')}</div>${body}</div>`;
+}
+function confirmBox(msg, yes){
+  const m=document.createElement('div'); m.className='modal-bg'; m.style.zIndex=120;
+  m.innerHTML=`<div class="panel" style="max-width:34rem;text-align:center"><div style="font-size:1.4rem;font-weight:800;white-space:pre-wrap;margin-bottom:1rem">${esc(msg)}</div>
+    <div class="row" style="justify-content:center"><button class="btn gold" id="cYes">확인</button><button class="btn ghost" id="cNo">취소</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector('#cYes').onclick=()=>{m.remove(); yes();};
+  m.querySelector('#cNo').onclick=()=>m.remove();
+}
+
+/* ---------------- 동작 ---------------- */
+function go(screen, extra={}){ timerStop(); Object.assign(S, extra); S.screen=screen; render(); }
+function startDialog(key, then){ S.dialog={key,i:0,then}; S.seen[key]=true; go('dialog'); }
+function dialogEnd(){
+  clearInterval(typing.h);
+  const then=S.dialog.then||'map';
+  const [scr,arg]=then.split(':');
+  if(scr==='board') go('board',{stage:arg});
+  else if(scr==='seeding'){ if(!S.tour) createTour(); go('seeding',{stage:'final'}); }
+  else if(scr==='ending') go('ending');
+  else go(scr);
+}
+function createTour(){
+  const seeds=[...S.teams].sort((a,b)=>b.score-a.score || ORDER.indexOf(a.id)-ORDER.indexOf(b.id)).map(t=>t.id);
+  const mk=(a,b)=>({a,b,winner:null,hp:{},round:0,q:null,revealed:false,resolved:false,marks:{},double:null});
+  S.tour={seeds, matches:[mk(seeds[0],seeds[3]), mk(seeds[1],seeds[2]), mk(null,null)], cur:null, champion:null};
+  if(S.settings.recharge) S.teams.forEach(t=>{t.used=false; t.shield=false;});
+}
+function pickFinalQ(){
+  const n=Q.final.length; if(!n) return null;
+  let pool=[...Array(n).keys()].filter(i=>!S.used.final.includes(i));
+  if(!pool.length){ S.used.final=[]; pool=[...Array(n).keys()]; }
+  const i=pool[Math.floor(Math.random()*pool.length)]; S.used.final.push(i); return i;
+}
+function newRound(m){ m.round++; m.q=pickFinalQ(); m.revealed=false; m.resolved=false; m.marks={}; m.double=null; timerSet(S.settings.t.final); }
+function inQuestion(){ return S.screen==='question' || (S.screen==='arena' && S.tour && S.tour.matches[S.tour.cur] && !S.tour.matches[S.tour.cur].winner); }
+
+function useAbility(id){
+  const t=team(id); if(t.used) return toast('이미 능력을 사용했어요');
+  const arena = S.screen==='arena' ? S.tour.matches[S.tour.cur] : null;
+  if(arena && arena.a!==id && arena.b!==id) return toast('지금 대결 중인 팀만 쓸 수 있어요');
+  const c=CHARS[id];
+  const doIt=(fn)=>confirmBox(`${t.name}\n⚡ ${c.ability} 사용할까요?`, ()=>{ pushHist(); fn(); t.used=true; SFX.ability(); banner(`⚡ ${cname(id)} : ${c.ability}!`, c.color); render(); });
+  if(id==='newdong'){
+    if(!inQuestion()) return toast('문제를 연 다음에 쓸 수 있어요');
+    if(arena){ if(arena.resolved) return toast('다음 문제에서 쓰세요'); return doIt(()=>{arena.double=id;}); }
+    if(S.cur.revealed) return toast('정답 공개 전에만 쓸 수 있어요');
+    return doIt(()=>{S.cur.double=true;});
+  }
+  if(id==='molbing'){
+    if(!inQuestion()) return toast('문제를 연 다음에 쓸 수 있어요');
+    if(arena){ if(arena.revealed) return toast('정답 공개 전에만 쓸 수 있어요'); return doIt(()=>{ arena.q=pickFinalQ(); timerSet(S.settings.t.final); }); }
+    if(S.cur.revealed) return toast('정답 공개 전에만 쓸 수 있어요');
+    const list=Q[S.stage], used=S.used[S.stage];
+    const pool=[...list.keys()].filter(i=>i!==S.cur.idx && !used.includes(i));
+    if(!pool.length) return toast('바꿀 문제가 남아 있지 않아요');
+    return doIt(()=>{ used.push(S.cur.idx); const ni=pool[Math.floor(Math.random()*pool.length)]; S.cur.idx=ni; timerSet(S.settings.t[S.stage]); });
+  }
+  if(id==='banarung'){
+    if(!inQuestion()) return toast('문제 중에 쓸 수 있어요');
+    const rev = arena? arena.revealed && !arena.resolved : S.cur.revealed;
+    if(!rev) return toast('정답 공개 후 (채점 전에) 쓸 수 있어요');
+    return doIt(()=>{ setTimeout(()=>{ timerSet(10); timerStart(); },50); toast('10초 재도전! 맞히면 ✔ 표시해 주세요'); });
+  }
+  if(id==='muam'){
+    if(t.shield) return toast('이미 방패를 들고 있어요');
+    return doIt(()=>{ t.shield=true; });
+  }
+}
+function applyQuestion(){
+  const st=stage(S.stage), c=S.cur, q=Q[st.id][c.idx];
+  pushHist();
+  const base=st.points*(q.risk?2:1);
+  let any=false;
+  for(const t of S.teams){
+    const m=c.marks[t.id];
+    if(m===true){ const g=base*(c.double&&t.id==='newdong'?2:1); t.score+=g; setTimeout(()=>floatAt(document.getElementById('chip-'+t.id),'+'+g,'#7dffae'),80); any=true; }
+    else if(m===false && q.risk){
+      if(t.shield){ t.shield=false; setTimeout(()=>{floatAt(document.getElementById('chip-'+t.id),'🛡️ 방어!','#ffd447'); SFX.block();},80); }
+      else { t.score-=st.points; setTimeout(()=>floatAt(document.getElementById('chip-'+t.id),'−'+st.points,'#ff6b85'),80); }
+    }
+  }
+  if(!S.used[st.id].includes(c.idx)) S.used[st.id].push(c.idx);
+  S.cur=null; any? SFX.correct() : SFX.wrong();
+  go('board');
+}
+function doAttack(){
+  const tr=S.tour, m=tr.matches[tr.cur];
+  pushHist();
+  const dmgTo={[m.a]:0,[m.b]:0}, opp={[m.a]:m.b,[m.b]:m.a};
+  for(const id of [m.a,m.b]) if(m.marks[id]===true) dmgTo[opp[id]] += (m.double===id?2:1);
+  const blocked={};
+  for(const id of [m.a,m.b]) if(dmgTo[id]>0 && team(id).shield){ team(id).shield=false; dmgTo[id]=0; blocked[id]=true; }
+  for(const id of [m.a,m.b]) m.hp[id]=Math.max(0,m.hp[id]-dmgTo[id]);
+  m.resolved=true;
+  let sudden=false;
+  if(m.hp[m.a]<=0 && m.hp[m.b]<=0){ m.hp[m.a]=1; m.hp[m.b]=1; sudden=true; }
+  else if(m.hp[m.a]<=0) m.winner=m.b;
+  else if(m.hp[m.b]<=0) m.winner=m.a;
+  if(m.winner){
+    if(tr.cur<2){ const f=tr.matches[2]; if(tr.cur===0) f.a=m.winner; else f.b=m.winner; }
+    else tr.champion=m.winner;
+  }
+  render();
+  // 애니메이션
+  const attackers=[m.a,m.b].filter(id=>m.marks[id]===true);
+  attackers.forEach(id=>{ const el=document.getElementById('f-'+id); if(el) el.classList.add(id===m.a?'lungeR':'lungeL'); });
+  if(attackers.length) SFX.click();
+  setTimeout(()=>{
+    for(const id of [m.a,m.b]){
+      const el=document.getElementById('f-'+id);
+      if(blocked[id]){ floatAt(el,'🛡️ 방어!','#ffd447'); SFX.block(); }
+      else if(dmgTo[id]>0){ el&&el.classList.add('hurt'); floatAt(el,'−'+dmgTo[id]+(dmgTo[id]>1?' 크리티컬!':''),'#ff6b85'); SFX.hit(); }
+    }
+    if(!attackers.length) toast('둘 다 오답! 공격 없음');
+    if(sudden) banner('동시 KO! 서든데스 — 체력 1칸','#ffd447');
+    if(m.winner){ setTimeout(()=>{SFX.fanfare(); confetti(tr.cur===2?300:120);},900); }
+  },280);
+}
+
+const ACT={
+  newGame(){
+    const hasProgress = S.teams.some(t=>t.score) || Object.keys(S.done).length;
+    const fresh=()=>{ const keep={charName:S.charName, settings:S.settings}; S=Object.assign(freshState(),keep); HIST=[]; go('setup'); };
+    hasProgress? confirmBox('지금 점수와 진행 상황을 지우고 새 게임을 시작할까요?', fresh) : fresh();
+  },
+  startAdventure(){ S.seen.prologue? go('map') : startDialog('prologue','map'); },
+  dlgNext(){ if(!typing.done){ clearInterval(typing.h); typing.done=true; document.getElementById('dlgText').textContent=typing.full; return; }
+    const n=scriptOf(S.dialog.key).length; if(S.dialog.i<n-1){ S.dialog.i++; render(); } else dialogEnd(); },
+  dlgSkip(){ dialogEnd(); },
+  goMap(){ go('map'); },
+  enterStage(id){
+    const st=stage(id);
+    if(st.type==='tour'){
+      if(S.tour) return go('seeding',{stage:'final'});
+      if(!['s1','s2','s3','s4'].every(k=>S.done[k])) return confirmBox('아직 클리어하지 않은 스테이지가 있어요.\n지금 점수로 토너먼트를 시작할까요?', ()=>startDialog('intro_final','seeding'));
+      return startDialog('intro_final','seeding');
+    }
+    if(!S.seen['intro_'+id]) return startDialog('intro_'+id,'board:'+id);
+    go('board',{stage:id});
+  },
+  openQ(i){ i=+i; if(S.used[S.stage].includes(i)) return confirmBox('이미 사용한 카드예요. 다시 열까요?', ()=>{ S.cur={idx:i,revealed:false,marks:{},double:false}; timerSet(S.settings.t[S.stage]); go('question'); timerSet(S.settings.t[S.stage]); });
+    SFX.click(); S.cur={idx:i,revealed:false,marks:{},double:false}; go('question'); timerSet(S.settings.t[S.stage]); },
+  timer(){ timerToggle(); },
+  timerReset(){ const sec = S.screen==='minigame'? Q.mini[S.mg.idx].sec : S.screen==='arena'? S.settings.t.final : S.settings.t[S.stage]; timerSet(sec); },
+  reveal(){ timerStop(); S.cur.revealed=true; SFX.reveal(); render(); },
+  mark(id){ const c=S.cur, m=c.marks[id]; c.marks[id]= m===undefined? true : m===true? false : undefined; SFX.click(); render(); },
+  applyQ(){ applyQuestion(); },
+  cancelQ(){ if(S.cur && S.cur.revealed && !S.used[S.stage].includes(S.cur.idx)) S.used[S.stage].push(S.cur.idx); S.cur=null; go('board'); },
+  clearStage(){ const id=S.stage; confirmBox(`${stage(id).name} 클리어!\n코어 조각을 얻고 지도로 돌아갈까요?`, ()=>{ S.done[id]=true; SFX.fanfare(); confetti(); startDialog('outro_'+id,'map'); }); },
+  openMini(i){ i=+i; S.mg={idx:i,ranks:{},rec:{},sw:{running:false,t0:0,last:null}}; go('minigame'); timerSet(Q.mini[i].sec); },
+  rank(v){ const [id,r]=v.split(':'); S.mg.ranks[id]= S.mg.ranks[id]===+r? undefined : +r; SFX.click(); render(); },
+  swStart(){ S.mg.sw={running:true,t0:Date.now(),last:null}; SFX.click(); render(); },
+  swStop(){ const sw=S.mg.sw; if(!sw.running) return; sw.last=(Date.now()-sw.t0)/1000; sw.running=false; SFX.reveal(); render(); },
+  swSave(id){ S.mg.rec[id]=S.mg.sw.last; render(); },
+  autoRank(kind){
+    const vals=S.teams.map(t=>{ const v=S.mg.rec[t.id]; if(v==null||v==='' || isNaN(v)) return null; return {id:t.id, v: kind==='sw'? Math.abs(v-10) : +v}; }).filter(Boolean);
+    if(!vals.length) return toast('기록이 없어요');
+    vals.sort((a,b)=>a.v-b.v); S.mg.ranks={};
+    vals.forEach((x,i)=>{ S.mg.ranks[x.id] = (i>0 && x.v===vals[i-1].v)? S.mg.ranks[vals[i-1].id] : i+1; });
+    render();
+  },
+  applyMini(){
+    const m=S.mg; if(!Object.values(m.ranks).some(Boolean)) return toast('순위를 먼저 입력하세요');
+    pushHist();
+    for(const t of S.teams){ const r=m.ranks[t.id]; if(r){ const g=RANK_PTS[r-1]; t.score+=g; setTimeout(()=>floatAt(document.getElementById('chip-'+t.id),'+'+g,'#7dffae'),80); } }
+    if(!S.used.mini.includes(m.idx)) S.used.mini.push(m.idx);
+    S.mg=null; SFX.correct(); go('board');
+  },
+  cancelMini(){ S.mg=null; go('board'); },
+  startMatch(i){
+    i=+i; const tr=S.tour, m=tr.matches[i]; tr.cur=i;
+    if(m.round===0){ m.hp={[m.a]:S.settings.hits,[m.b]:S.settings.hits}; newRound(m); }
+    go('arena'); timerSet(S.settings.t.final);
+    banner(['준결승 1','준결승 2','결승전'][i]+' — FIGHT!', '#ffd447'); SFX.fanfare();
+  },
+  areveal(){ timerStop(); S.tour.matches[S.tour.cur].revealed=true; SFX.reveal(); render(); },
+  amark(id){ const m=S.tour.matches[S.tour.cur]; const v=m.marks[id]; m.marks[id]= v===undefined? true : v===true? false : undefined; SFX.click(); render(); },
+  attack(){ doAttack(); },
+  nextRound(){ const m=S.tour.matches[S.tour.cur]; newRound(m); render(); },
+  toSeeding(){ go('seeding',{stage:'final'}); },
+  toEnding(){ startDialog('ending','ending'); setTimeout(()=>confetti(250),300); },
+  replayEnding(){ startDialog('ending','ending'); },
+  toTitle(){ S.prevScreen = S.screen; go('title'); },
+  ability(id){ useAbility(id); },
+  undo(){ if(!HIST.length) return toast('되돌릴 것이 없어요'); S=JSON.parse(HIST.pop()); toast('↶ 되돌렸어요'); timerStop(); render(); },
+  sound(){ S.settings.sound=!S.settings.sound; render(); },
+  full(){ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(()=>{}); },
+  settings(){ openSettings(); },
+};
+
+const SACT={
+  close(){ closeSettings(); },
+  tab(v){ const ed=document.getElementById('edText'); if(ed) DRAFT[setSet]=ed.value; setTab=v; setMsg=''; drawSettings(); },
+  set(v){ const ed=document.getElementById('edText'); if(ed) DRAFT[setSet]=ed.value; setSet=v; setMsg=''; drawSettings(); },
+  checkQ(){ const r=parseSet(document.getElementById('edText').value, setSet==='mini'?'mini':'quiz');
+    setMsg = r.errs.length? `<div class="err">${esc(r.errs.join('\n'))}</div>` : `<div class="ok">✔ 문제 ${r.out.length}개, 오류 없음</div>`;
+    DRAFT[setSet]=document.getElementById('edText').value; drawSettings(); },
+  saveQ(){ const txt=document.getElementById('edText').value, r=parseSet(txt, setSet==='mini'?'mini':'quiz');
+    const doSave=()=>{ QT[setSet]=txt; delete DRAFT[setSet]; Q[setSet]=r.out; S.used[setSet]=[]; persistQ(); setMsg=`<div class="ok">💾 저장했어요 (문제 ${r.out.length}개)</div>`+(r.errs.length?`<div class="err">${esc(r.errs.join('\n'))}</div>`:''); save(); drawSettings(); };
+    if(r.errs.length) confirmBox(`형식 확인이 필요한 줄이 ${r.errs.length}개 있어요.\n그래도 저장할까요? (문제로 읽힌 ${r.out.length}개만 쓰입니다)`, doSave); else doSave(); },
+  resetQ(){ confirmBox('이 묶음을 기본 문제로 되돌릴까요?', ()=>{ delete DRAFT[setSet]; QT[setSet]=DEFAULT_TEXT[setSet]; Q[setSet]=parseSet(QT[setSet], setSet==='mini'?'mini':'quiz').out; S.used[setSet]=[]; persistQ(); save(); setMsg='<div class="ok">기본 문제로 되돌렸어요</div>'; drawSettings(); }); },
+  clearImg(id){ delete IMG[id]; persistImg(); drawSettings(); },
+  adj(v){ const [id,d]=v.split(':'); pushHist(); team(id).score+=+d; save(); drawSettings(); },
+  usedTog(id){ team(id).used=!team(id).used; save(); drawSettings(); },
+  shieldTog(id){ team(id).shield=!team(id).shield; save(); drawSettings(); },
+  recharge(){ S.settings.recharge=!S.settings.recharge; save(); drawSettings(); },
+  newClass(){ confirmBox('점수와 진행 상황을 지우고 새 반을 시작할까요?\n(문제와 그림은 그대로)', ()=>{ const keep={charName:S.charName, settings:S.settings}; S=Object.assign(freshState(), keep); HIST=[]; save(); closeSettings(); go('title'); }); },
+  resetTour(){ confirmBox('대진표를 초기화할까요? (스테이지 점수는 유지)', ()=>{ pushHist(); S.tour=null; save(); closeSettings(); if(S.screen==='arena'||S.screen==='seeding') go('map'); }); },
+  exportQ(){ const blob=new Blob([JSON.stringify({type:'science-league-questions',v:1,QT},null,1)],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='사이언스리그_문제.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); },
+  wipe(){ confirmBox('정말 전부 초기화할까요?\n문제·그림·점수가 모두 처음 상태가 됩니다.', ()=>{ localStorage.removeItem(KEY); localStorage.removeItem(KEYQ); localStorage.removeItem(KEYI); location.reload(); }); },
+};
+function persistQ(){ const diff={}; for(const k in QT) if(QT[k]!==DEFAULT_TEXT[k]) diff[k]=QT[k]; try{localStorage.setItem(KEYQ,JSON.stringify(diff));}catch(e){toast('저장 공간이 부족해요');} }
+function persistImg(){ try{localStorage.setItem(KEYI,JSON.stringify(IMG));}catch(e){toast('그림이 너무 커서 저장하지 못했어요. 더 작은 그림을 써 주세요');} }
+
+/* ---------------- 이벤트 ---------------- */
+document.addEventListener('click',e=>{
+  const s=e.target.closest('[data-s]');
+  if(s && s.tagName!=='INPUT'){ SACT[s.dataset.s]?.(s.dataset.v); return; }
+  if(s && s.tagName==='INPUT'){ SACT[s.dataset.s]?.(s.dataset.v); return; }
+  const a=e.target.closest('[data-a]'); if(!a || a.disabled) return;
+  e.stopPropagation();
+  ACT[a.dataset.a]?.(a.dataset.v);
+});
+document.addEventListener('input',e=>{
+  const el=e.target, k=el.dataset.in; if(!k) return;
+  const v=el.dataset.v;
+  if(k==='teamName'){ team(v).name=el.value||cname(v)+' 팀'; save(); }
+  else if(k==='charName'){ S.charName[v]=el.value.trim(); if(!S.charName[v]) delete S.charName[v]; save(); }
+  else if(k==='ruler'){ const n=parseFloat(el.value); if(isNaN(n)) delete S.mg.rec[v]; else S.mg.rec[v]=n; save();
+    const row=el.closest('.rankrow'), b=row&&row.querySelector('b'); if(b) b.textContent = (!isNaN(n)&&n>0)? Math.round(Math.sqrt(2*(n/100)/9.8)*1000)+' ms' : '—'; }
+  else if(k==='tset'){ const n=parseInt(el.value); if(n>=3) S.settings.t[v]=n; save(); }
+  else if(k==='hits'){ const n=parseInt(el.value); if(n>=1&&n<=8) S.settings.hits=n; save(); }
+});
+document.addEventListener('change',e=>{
+  const el=e.target;
+  if(el.dataset.file){ const f=el.files[0]; if(!f) return; const id=el.dataset.file;
+    const img=new Image(), r=new FileReader();
+    r.onload=()=>{ img.onload=()=>{ const max=360, sc=Math.min(1,max/Math.max(img.width,img.height)); const cv=document.createElement('canvas'); cv.width=Math.round(img.width*sc); cv.height=Math.round(img.height*sc);
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height); IMG[id]=cv.toDataURL('image/png'); persistImg(); drawSettings(); }; img.src=r.result; };
+    r.readAsDataURL(f); }
+  if(el.hasAttribute('data-qimport')){ const f=el.files[0]; if(!f) return; const r=new FileReader();
+    r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d.QT) throw 0; for(const k in DEFAULT_TEXT) if(typeof d.QT[k]==='string'){ QT[k]=d.QT[k]; Q[k]=parseSet(QT[k],k==='mini'?'mini':'quiz').out; S.used[k]=[]; }
+      persistQ(); save(); toast('문제를 불러왔어요'); drawSettings(); }catch(err){ toast('사이언스 리그 문제 파일이 아니에요'); } };
+    r.readAsText(f); }
+});
+document.addEventListener('keydown',e=>{
+  if(document.querySelector('.modal-bg')){ if(e.key==='Escape') { const b=document.querySelectorAll('.modal-bg'); const top=b[b.length-1]; if(top.querySelector('.modal')) closeSettings(); else top.remove(); } return; }
+  if(e.target.matches('input,textarea')) return;
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='z'){ e.preventDefault(); ACT.undo(); return; }
+  if(e.key==='f'||e.key==='F'){ ACT.full(); return; }
+  if(e.key===' '){ if(document.getElementById('timer')){ e.preventDefault(); timerToggle(); } return; }
+  if(e.key==='Enter'){
+    e.preventDefault();
+    if(S.screen==='dialog') ACT.dlgNext();
+    else if(S.screen==='question') S.cur.revealed? ACT.applyQ() : ACT.reveal();
+    else if(S.screen==='arena'){ const m=S.tour.matches[S.tour.cur]; if(m.winner) return; !m.revealed? ACT.areveal() : !m.resolved? ACT.attack() : ACT.nextRound(); }
+  }
+});
+addEventListener('resize',()=>{ fx.width=innerWidth; fx.height=innerHeight; });
+
+// 새로고침 후 이어하기: 진행 중이던 화면이 있으면 타이틀에서 '이어하기'로 돌아감
+if(S.screen!=='title'){ S.prevScreen = S.screen; S.screen='title'; }
+ACT.continue = function(){
+  let to=S.prevScreen||'map';
+  if(to==='question' && !S.cur) to='board';
+  if(to==='minigame' && !S.mg) to='board';
+  if((to==='board'||to==='question'||to==='minigame') && !S.stage) to='map';
+  if((to==='arena') && !(S.tour && S.tour.cur!=null)) to = S.tour? 'seeding':'map';
+  if(to==='seeding' && !S.tour) to='map';
+  if(to==='ending' && !(S.tour&&S.tour.champion)) to='map';
+  if(to==='dialog'||to==='title'||to==='setup') to='map';
+  go(to);
+  if(to==='question') timerSet(S.settings.t[S.stage]);
+  if(to==='minigame') timerSet(Q.mini[S.mg.idx].sec);
+  if(to==='arena') timerSet(S.settings.t.final);
+};
+render();
+</script>
+</body>
+</html>
