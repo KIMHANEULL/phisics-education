@@ -4,6 +4,19 @@
   var story = window.SL_STORY;
   var NUM = ['①', '②', '③', '④', '⑤', '⑥'];
 
+  /* 그릴 수 없는 상태(경기·순위 정보가 비었음)면 대진표로 돌려보낸다 */
+  function toBracket(root) {
+    var S = SL.state;
+    S.screen = 'bracket';
+    if (S.final) { S.final.cur = null; S.final.round = null; }
+    SL.save();
+    setTimeout(SL.render, 0);
+  }
+  function rankingOf() {
+    var f = SL.state.final;
+    if (f && !Array.isArray(f.ranking)) f.ranking = E.finalRanking();
+    return f && Array.isArray(f.ranking) && f.ranking.every(function (id) { return !!E.team(id); }) ? f.ranking : null;
+  }
   function pips(n, need) {
     var el = h('span.wpips');
     for (var i = 0; i < need; i++) el.appendChild(h('i', { class: i < n ? 'on' : '' }));
@@ -39,16 +52,24 @@
     var btn;
     if (done) btn = ui.btn('점화자 발표 ▶', 'gold huge', function () { SL.go(function () { E.toReveal(); }); }, { 'data-act': 'to-reveal', 'data-primary': true });
     else if (nextId) btn = ui.btn('▶ ' + f.matches[nextId].name + ' 시작', 'gold huge', function () { SL.go(function () { E.startMatch(nextId); }); }, { 'data-act': 'match-start', 'data-primary': true });
-    wrap.appendChild(h('div.br-foot', h('span', need * 2 - 1 + '판 ' + need + '선승 · 승자 직접 지정과 대진 변경은 교사 메뉴(T)·관리 화면에서'), btn));
+    var conv = S.finalConv, convLine = null;
+    if (conv && conv.list && conv.list.length) {
+      convLine = h('span.br-conv', '🎁 남은 아이템은 조각으로 바꿨습니다 (1개 +' + conv.per + '): ' + conv.list.filter(function (x) { return E.team(x.tid); }).map(function (x) {
+        return E.team(x.tid).name + ' +' + x.pts;
+      }).join(' · '));
+      if (!conv.seen) { conv.seen = true; SL.save(); SL.audio.sfx('item'); }
+    }
+    wrap.appendChild(h('div.br-foot', h('div.br-notes',
+      h('span', need * 2 - 1 + '판 ' + need + '선승 · FINAL 에서는 능력과 아이템을 쓰지 않습니다 · 승자 지정·대진 변경은 교사 메뉴(T)·관리 화면'), convLine), btn));
     root.appendChild(wrap);
   };
 
   /* ── 맞대결 ── */
   SL.screens.match = function (root) {
     var S = SL.state, f = S.final, m = f && f.matches[f.cur], r = f && f.round;
-    if (!m || !r) { S.screen = 'bracket'; SL.save(); return SL.screens.bracket(root); }
+    var teams = m ? [E.team(m.a), E.team(m.b)] : [];
+    if (!m || !r || !teams[0] || !teams[1] || !DUEL[r.kind]) return toBracket(root);
     var need = SL.store.getConfig().winsNeeded;
-    var teams = [E.team(m.a), E.team(m.b)];
     var center = h('div.du-center');
     function side(i) {
       var t = teams[i], c = E.charOf(t);
@@ -79,7 +100,7 @@
       DUEL[r.kind](area, teams, win, r);
       center.appendChild(h('div.du-ctrl',
         ui.btn('↻ 종목 바꾸기', 'ghost small', function () { E.changeRound(); SL.commit(); }, { 'data-act': 'du-change' }),
-        r.kind === 'quiz' && E.pool('duel').length ? ui.btn('다른 문제', 'ghost small', function () { E.changeRound('quiz'); SL.commit(); }, { 'data-act': 'du-other' }) : null));
+        r.kind === 'quiz' && r.open && E.pool('duel').length ? ui.btn('다른 문제', 'ghost small', function () { E.changeRound('quiz'); SL.commit(); }, { 'data-act': 'du-other' }) : null));
     }
     root.appendChild(h('div.duel', side(0), center, side(1)));
   };
@@ -94,7 +115,14 @@
   DUEL.quiz = function (area, teams, win, r) {
     var d = SL.store.findQ(r.qid);
     if (!d) { area.appendChild(h('div.du-msg', '문제를 찾을 수 없습니다. [종목 바꾸기]를 눌러 주세요.')); return; }
-    var box = h('div.du-q', d.category ? h('span.q-cat', d.category) : null, h('div.du-qtext', d.text), SL.qImage(d.image));
+    if (!r.open) {
+      // 문제는 [문제 공개]를 눌렀을 때 비로소 "쓴 문항"이 된다(종목만 바꾸고 지나가면 소모되지 않는다)
+      area.appendChild(h('div.du-q.closed', h('div.du-qtext', '문제가 공개되면 먼저 맞히는 팀이 이깁니다'),
+        ui.btn('문제 공개 ▶', 'gold huge', function () { E.duelOpen(); SL.audio.sfx('start'); SL.commit(); }, { 'data-act': 'du-open', 'data-primary': true })));
+      area.appendChild(h('div.du-qfoot', h('span', '두 팀 대표가 준비되면 눌러 주세요')));
+      return;
+    }
+    var box = h('div.du-q', d.category ? h('span.q-cat', d.category) : null, h('div.du-qtext', d.text), ui.zoomable(SL.qImage(d.image)));
     if (d.type === 'mc') {
       var ch = h('div.du-choices');
       d.choices.forEach(function (c, i) { ch.appendChild(h('div.choice', { class: r.shown ? (i === d.answer ? 'right' : 'dim') : '' }, h('span.c-num', NUM[i]), h('span.c-text', c))); });
@@ -168,7 +196,7 @@
     area.appendChild(h('div.ten', h('div.ten-target', '목표 10.00'), digits, cap)); area.appendChild(h('div.du-startrow', start)); area.appendChild(h('div.du-pads', pads));
   };
 
-  /* 위치 예측: 같은 물체, 각자 [지금!] */
+  /* 도착 시각 예측: 같은 물체, 각자 [지금!] */
   DUEL.predict = function (area, teams, win) {
     var pc = SL.pickPredict(), tr = SL.predictTrack(pc), state = 'idle', t0 = 0, press = [null, null];
     SL._pred = { pc: pc, state: function () { return state; } };
@@ -179,14 +207,14 @@
       state = 'run'; t0 = performance.now(); start.style.visibility = 'hidden'; SL.audio.sfx('go');
       ui.frame(function (now) {
         var t = (now - t0) / 1000;
-        tr.setTime(t);
-        if (state === 'run' && t > pc.tGoal + 3) finish();
-        if (state === 'end' && t > pc.tGoal + 1.2) return false;
+        if (state === 'run') { tr.setTime(t); if (t > pc.tGoal + P.PREDICT_SHOW_AFTER) finish(); }
+        else { tr.setTime(Math.min(t, pc.tGoal)); if (t >= pc.tGoal) return false; } // 공개 뒤: 앞면이 목표선에 닿은 모습에서 멈춘다
       });
     }, { 'data-act': 'du-start' });
     function finish() {
       if (state !== 'run') return;
       state = 'end'; tr.reveal();
+      press.forEach(function (s, i) { if (s != null) tr.ghost(s, teams[i].name, E.charOf(teams[i]).color); });
       var e = press.map(function (s) { return s == null ? 99 : Math.abs(s - pc.tGoal); });
       if (Math.abs(e[0] - e[1]) < 0.005) { ui.toast('무승부! 다시 한 번'); ui.later(function () { SL.render(); }, 1800); return; }
       var w = e[0] < e[1] ? 0 : 1;
@@ -206,7 +234,7 @@
   /* ── 우승 발표 ── */
   SL.screens.reveal = function (root) {
     var S = SL.state, f = S.final;
-    if (!f || !f.ranking) { S.screen = 'bracket'; SL.save(); return SL.screens.bracket(root); }
+    if (!rankingOf()) return toBracket(root);
     var champ = E.team(f.ranking[0]), c = E.charOf(champ);
     if (!S.revealed) {
       SL.dialog(root, story.finalReveal, {
@@ -239,33 +267,40 @@
 
   /* ── 엔딩 ── */
   SL.screens.ending = function (root) {
-    var S = SL.state, champ = E.team(S.final.ranking[0]), end = story.endings[champ.char];
+    var S = SL.state, rk = rankingOf();
+    if (!rk) return toBracket(root);
+    var champ = E.team(rk[0]), end = story.endings[champ.char];
     SL.dialog(root, end.lines, {
       start: S.dlg, title: 'ENDING — ' + end.title,
       onIndex: function (i) { S.dlg = i; SL.save(); },
-      onDone: function () { SL.go(function () { S.screen = 'results'; }); }
+      onDone: function () { SL.go(function () { SL.state.screen = 'results'; }); }
     });
   };
 
   /* ── 최종 결과 ── */
   SL.screens.results = function (root) {
-    var S = SL.state, rank = S.final.ranking, LABEL = ['점화자', '준우승', '3위', '4위'];
+    var S = SL.state, rank = rankingOf(), LABEL = ['점화자', '준우승', '3위', '4위'];
+    if (!rank) return toBracket(root);
+    // 순위는 토너먼트 결과. 조각은 따로 「최다 조각상」으로 칭찬한다(동점이면 함께)
+    var most = Math.max.apply(null, S.teams.map(function (t) { return t.score; }));
     var podium = h('div.podium.n' + rank.length);
     rank.forEach(function (tid, i) {
       var t = E.team(tid), c = E.charOf(t);
       podium.appendChild(h('div.pd.p' + (i + 1), { style: '--c:' + c.color + ';--d:' + c.dark + ';animation-delay:' + (0.2 + (rank.length - i) * 0.25) + 's', 'data-rank': i + 1 },
         h('div.pd-pic', ui.charImg(t.char)),
-        h('div.pd-block', h('span.pd-rank', String(i + 1)), h('small', LABEL[i]), h('b', t.name), h('span.pd-score', h('i.gem'), String(t.score)))));
+        h('div.pd-block', most > 0 && t.score === most ? h('div.pd-most', { 'data-most': '' }, '◆ 최다 조각상') : null,
+          h('span.pd-rank', String(i + 1)), h('small', LABEL[i]), h('b', t.name),
+          h('span.pd-score', h('em', '모은 조각'), h('i.gem'), String(t.score)))));
     });
     var total = S.teams.reduce(function (a, t) { return a + t.score; }, 0);
     root.appendChild(h('div.results',
       h('div.res-title', SL.logo(true), h('b', '최종 결과')),
       podium,
-      h('div.res-foot', h('span', '네 세계가 함께 모은 에너지 조각  ◆ ' + total),
+      h('div.res-foot', h('span', '순위는 토너먼트 결과 · 네 세계가 함께 모은 에너지 조각  ◆ ' + total),
         ui.btn('처음으로', 'blue huge', function () {
           ui.confirm('이번 게임 기록을 지우고 타이틀로 돌아갈까요?', function () {
             fx.clear();
-            SL.go(function () { SL.state = E.newState(); SL.hud.reset(); SL.atTitle = true; });
+            SL.go(function () { SL.resetGame(); SL.atTitle = true; });
           }, '처음으로');
         }, { 'data-act': 'home' }))));
     fx.confetti(0);

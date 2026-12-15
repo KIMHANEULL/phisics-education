@@ -74,7 +74,8 @@ window.SL = window.SL || {};
       return null; // 외부 주소는 쓰지 않는다(오프라인 원칙)
     } else {
       var img = SL.h('img', { src: s, alt: '' });
-      img.onerror = function () { box.remove(); };
+      // 불러오지 못하면 조용히 빼지 않고 문제판에 알린다(그림을 봐야 풀 수 있는 문제일 수 있다)
+      img.onerror = function () { box.innerHTML = ''; box.classList.add('broken'); box.appendChild(SL.h('span', '그림을 불러오지 못했습니다')); };
       box.appendChild(img);
     }
     return box;

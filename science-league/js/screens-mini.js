@@ -1,4 +1,4 @@
-/* 화면: 미니게임 (정확히 10초 · 반응 속도 · 기억력 · 위치 예측 · 교실 실물 게임) */
+/* 화면: 미니게임 (정확히 10초 · 반응 속도 · 기억력 · 도착 시각 예측 · 교실 실물 게임) */
 (function () {
   var SL = window.SL, h = SL.h, E = SL.engine, ui = SL.ui, fx = SL.fx, P = SL.physics;
   var story = window.SL_STORY;
@@ -28,7 +28,8 @@
         }, { 'data-act': 'mission-start', 'data-primary': true })]
       });
     }
-    if (mini.phase === 'play') return play(root, mini, info);
+    if (mini.phase === 'play' && info.digital && G[mini.type]) return play(root, mini, info);
+    if (mini.phase === 'play') mini.phase = 'result'; // 화면에서 하는 게임이 아니면 결과 입력으로
     return result(root, mini, info);
   };
 
@@ -50,7 +51,13 @@
         if (!dq) { var p = ui.pos(box); fx.burst(p.x, p.y, [c.color, '#fff', '#fde047'], 22); }
         foot.appendChild(h('div.g-record', h('small', '기록'), h('b', SL.fmtRec(mini.type, { v: v, dq: dq })), text ? h('span', text) : null));
         var last = mini.turn + 1 >= mini.order.length;
-        foot.appendChild(ui.btn('다시 하기', 'ghost', start, { 'data-act': 'g-redo' }));
+        // 실격은 [다시 하기]로 슬쩍 지워지지 않게: 선생님 확인을 거치는 "기록 초기화"만 둔다
+        if (dq) foot.appendChild(ui.btn('기록 초기화', 'ghost', function () {
+          ui.confirm('실격을 지우고 이 팀이 처음부터 다시 도전할까요?<br><small>선생님이 확인하고 눌러 주세요.</small>', function () {
+            delete mini.results[tid]; SL.save(); start();
+          }, '초기화하고 다시');
+        }, { 'data-act': 'g-reset' }));
+        else foot.appendChild(ui.btn('다시 하기', 'ghost', start, { 'data-act': 'g-redo' }));
         foot.appendChild(ui.btn(last ? '결과 보기 ▶' : '다음 팀 ▶', 'gold huge', function () {
           mini.turn++;
           if (mini.turn >= mini.order.length) mini.phase = 'result';
@@ -71,22 +78,33 @@
       var t = E.team(r.tid), c = E.charOf(t), rec = mini.results[r.tid] || {};
       var input = h('input.g-in', { type: 'number', step: step, min: '0', inputmode: 'decimal', value: rec.v != null ? rec.v : '', 'data-tid': r.tid, 'aria-label': t.name + ' 기록' });
       input.disabled = done;
+      var hasRec = rec.v != null && rec.v !== '' && isFinite(Number(rec.v));
       input.addEventListener('change', function () {
-        var v = input.value === '' ? null : Number(input.value);
+        var txt = input.value.trim(), v = Number(txt);
+        if (txt === '' || !isFinite(v) || v < 0) { // 빈칸·글자·음수는 저장하지 않는다
+          ui.toast('기록은 0 이상의 숫자로 넣어 주세요 — 원래 값으로 되돌렸습니다');
+          return SL.render();
+        }
         E.miniSet(r.tid, v, false); SL.commit();
       });
       function bump(dv) {
-        return ui.btn(dv > 0 ? '+' : '−', 'ghost tiny', function () {
-          var cur = Number((mini.results[r.tid] || {}).v) || 0;
-          E.miniSet(r.tid, Math.max(0, Math.round((cur + dv) * 100) / 100), false); SL.commit();
+        // 기록이 없는 팀은 − / + 로 0.00 이 생기지 않게 직접 입력만 받는다
+        var b = ui.btn(dv > 0 ? '+' : '−', 'ghost tiny', function () {
+          var now = mini.results[r.tid] || {};
+          if (now.v == null || now.v === '' || !isFinite(Number(now.v))) return;
+          E.miniSet(r.tid, Math.max(0, Math.round((Number(now.v) + dv) * 100) / 100), !!now.dq); SL.commit();
         }, { 'aria-label': t.name + (dv > 0 ? ' 기록 올리기' : ' 기록 내리기') });
+        b.disabled = !hasRec;
+        return b;
       }
+      var wipe = ui.btn('지움', 'ghost tiny', function () { delete mini.results[r.tid]; SL.commit(); }, { 'aria-label': t.name + ' 기록 지우기', 'data-act': 'g-wipe' });
+      wipe.disabled = !hasRec && !rec.dq;
       var s = Number(step) === 1 ? 1 : 0.05;
       table.appendChild(h('div.g-row', { style: '--c:' + c.color + ';--d:' + c.dark + ';animation-delay:' + (i * 0.08) + 's', 'data-tid': r.tid, class: r.rank === 1 ? 'first' : '' },
         h('span.g-rank', r.rank ? String(r.rank) : '–'),
         h('div.g-pic', ui.charImg(t.char)), h('b.g-name', t.name),
         h('div.g-edit', done ? h('span.g-val', SL.fmtRec(mini.type, rec)) : [bump(-s), input, bump(s), h('span.g-unit', info.unit),
-          info.digital ? ui.btn(rec.dq ? '실격 ✓' : '실격', 'ghost tiny' + (rec.dq ? ' on' : ''), function () { E.miniSet(r.tid, rec.v != null ? rec.v : null, !rec.dq); SL.commit(); }) : null]),
+          info.digital ? ui.btn(rec.dq ? '실격 ✓' : '실격', 'ghost tiny' + (rec.dq ? ' on' : ''), function () { E.miniSet(r.tid, rec.v != null ? rec.v : null, !rec.dq); SL.commit(); }) : null, wipe]),
         h('span.g-pts', r.pts ? '+' + r.pts : '0', h('i.gem'))));
     });
     var btn = done ?
@@ -119,8 +137,10 @@
           else if (!digits.classList.contains('hidden')) { digits.textContent = '?.??'; digits.classList.add('hidden'); cap.textContent = '10.00초라고 생각될 때 멈춤!'; }
           if (t > 30) stop(now);
         });
-      } else stop(performance.now());
+      } else stop(performance.now()); // 키보드로 누른 경우(터치·마우스는 아래 pointerdown 에서 먼저 처리)
     }, { 'data-act': 'ten-btn' });
+    // 손을 뗄 때(click)가 아니라 누르는 순간(pointerdown)의 시각을 잰다 — 맞대결과 같은 기준
+    btn.addEventListener('pointerdown', function () { if (running && !ended) stop(performance.now()); });
     function stop(now) {
       if (ended) return;
       running = false; ended = true;
@@ -224,28 +244,37 @@
     box.appendChild(h('div.mem', h('div.mem-side', lvl, cap, start), grid));
   };
 
-  /* ───────── 위치 예측 ───────── */
-  /* 트랙 그리기(혼자 하기·맞대결 공용). 돌려주는 값: {el, setTime(t), reveal()} */
+  /* ───────── 도착 시각 예측 ───────── */
+  /* 트랙 그리기(혼자 하기·맞대결 공용). 돌려주는 값: {el, setTime(t), reveal(), ghost(t, label, color)}
+   * 위치 x 는 공의 "앞면"(진행 방향 쪽 끝)이다: 시작할 때 앞면이 0 m 눈금에, 도착할 때 앞면이 목표선에 놓인다. */
   SL.predictTrack = function (pc) {
-    var track = h('div.pr-track');
+    var track = h('div.pr-track'), lane = h('div.pr-lane');
     var ticks = h('div.pr-ticks');
     for (var m = 0; m <= pc.trackLen; m += 2) {
       ticks.appendChild(h('i', { style: 'left:' + (m / pc.trackLen * 100) + '%', class: m % 4 === 0 ? 'major' : '' }, m % 4 === 0 ? h('em', m + ' m') : null));
     }
-    var ball = h('div.pr-ball');
+    var ball = h('div.pr-ball', h('i.pr-front'));
     var tunnel = h('div.pr-tunnel', { style: 'left:' + (pc.tunnelFrom / pc.trackLen * 100) + '%' }, h('span', '터널'));
     var goal = h('div.pr-goal', { style: 'left:' + (pc.goal / pc.trackLen * 100) + '%' }, h('b', '목표선 ' + pc.goal + ' m'));
-    track.appendChild(h('div.pr-rail')); track.appendChild(ticks); track.appendChild(ball); track.appendChild(tunnel); track.appendChild(goal);
+    lane.appendChild(ticks); lane.appendChild(ball); lane.appendChild(tunnel); lane.appendChild(goal);
+    track.appendChild(h('div.pr-rail')); track.appendChild(lane);
+    var tStop = pc.a < 0 ? -pc.v0 / pc.a : Infinity; // 감속 문제: 멈춘 뒤에는 그 자리에 선다(되돌아가지 않음)
+    function xAt(t) { return P.position(0, pc.v0, pc.a, Math.min(Math.max(0, t), tStop)); }
+    function pct(x) { return (Math.max(0, x) / pc.trackLen * 100) + '%'; }
     return {
       el: track,
-      /* 등가속도 식으로 위치 계산 → 화면 위치(%) */
+      /* 등가속도 식으로 앞면의 위치 계산 → 화면 위치(%) */
       setTime: function (t) {
-        var x = P.position(0, pc.v0, pc.a, Math.max(0, t));
-        if (t > pc.tGoal && P.velocity(pc.v0, pc.a, t) <= 0) x = Math.max(x, pc.goal); // 감속 문제: 목표선 뒤에서 되돌아가지 않게
-        ball.style.left = (SL.clamp(x, 0, pc.trackLen) / pc.trackLen * 100) + '%';
+        var x = xAt(t);
+        ball.style.left = pct(Math.min(x, pc.trackLen));
         return x;
       },
-      reveal: function () { tunnel.classList.add('open'); }
+      reveal: function () { tunnel.classList.add('open'); },
+      /* 누른 순간 앞면이 있던 자리 표시 */
+      ghost: function (t, label, color) {
+        var x = Math.min(xAt(t), pc.trackLen);
+        lane.appendChild(h('div.pr-ghost', { style: 'left:' + pct(x) + (color ? ';--c:' + color : '') }, h('em', label)));
+      }
     };
   };
   SL.predictInfo = function (pc) {
@@ -262,34 +291,40 @@
     usedCases.push(i);
     return P.buildPredict(P.PREDICT_CASES[i]);
   };
+  /* 시계 표시는 버림(0.96초를 "1.0"으로 보이지 않게) */
+  SL.clockText = function (t) { return (Math.floor(Math.max(0, t) * 10) / 10).toFixed(1) + ' s'; };
   G.predict = function (box, done) {
     var pc = SL.pickPredict(), tr = SL.predictTrack(pc);
-    var clock = h('div.pr-clock', '0.0 s'), cap = h('div.pr-cap', '[출발]을 누르면 물체가 움직입니다');
+    var clock = h('div.pr-clock', '0.0 s'), cap = h('div.pr-cap', '[출발]을 누르면 물체가 움직입니다. 공의 앞면(오른쪽 끝)이 기준!');
     var t0 = 0, state = 'idle', pressed = null;
     SL._pred = { pc: pc, state: function () { return state; } }; // 자동 검사용
     tr.setTime(0);
     var btn = ui.btn('출발', 'gold giant', function () {
       if (state === 'idle') {
         state = 'run'; t0 = performance.now(); btn.innerHTML = '지금!'; btn.classList.add('red'); SL.audio.sfx('go');
-        cap.textContent = '목표선에 닿는 순간 [지금!]';
+        cap.textContent = '공의 앞면이 목표선에 닿는 순간 [지금!]';
         ui.frame(function (now) {
           var t = (now - t0) / 1000;
-          tr.setTime(t);
           if (state === 'run') {
-            clock.textContent = t < pc.tTunnel ? t.toFixed(1) + ' s' : '?.? s';
-            if (t > pc.tGoal + 3) press(now);
+            tr.setTime(t);
+            clock.textContent = t < pc.tTunnel ? SL.clockText(t) : '?.? s';
+            if (t > pc.tGoal + P.PREDICT_SHOW_AFTER) press(now);
+          } else {
+            tr.setTime(Math.min(t, pc.tGoal)); // 공개 뒤: 앞면이 목표선에 닿은 모습에서 멈춘다
+            if (t >= pc.tGoal) return false;
           }
-          if (state === 'end' && t > pc.tGoal + 1.2) return false;
         });
-      } else if (state === 'run') press(performance.now());
+      } else if (state === 'run') press(performance.now()); // 키보드로 누른 경우(터치·마우스는 아래 pointerdown 에서 먼저 처리)
     }, { 'data-act': 'pr-btn' });
+    // 손을 뗄 때(click)가 아니라 누르는 순간(pointerdown)의 시각을 잰다 — 맞대결과 같은 기준
+    btn.addEventListener('pointerdown', function () { if (state === 'run') press(performance.now()); });
     function press(now) {
       if (state !== 'run') return;
       state = 'end'; pressed = (now - t0) / 1000;
       var err = Math.abs(pressed - pc.tGoal);
-      tr.reveal(); btn.disabled = true;
+      tr.reveal(); tr.ghost(pressed, '누른 순간'); btn.disabled = true;
       clock.textContent = pressed.toFixed(2) + ' s';
-      cap.textContent = '실제 도착 ' + pc.tGoal.toFixed(2) + '초';
+      cap.textContent = '실제 도착(앞면이 목표선에 닿은 시각) ' + pc.tGoal.toFixed(2) + '초';
       done(Math.round(err * 100) / 100, false, '누른 시각 ' + pressed.toFixed(2) + '초 · 실제 ' + pc.tGoal.toFixed(2) + '초 (' + (pressed >= pc.tGoal ? '늦음' : '빠름') + ')');
     }
     box.appendChild(h('div.pr', SL.predictInfo(pc), tr.el, h('div.pr-bottom', clock, cap, btn)));

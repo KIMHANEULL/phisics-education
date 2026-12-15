@@ -8,6 +8,7 @@ window.SL_CONFIG = {
   magnetAmount: 50,               // 에너지 자석이 끌어오는 조각
   bonusAmount: 50,                // 공명 칩 추가 조각
   stoneSeconds: 15,               // 시간의 모래가 늘리는 시간(초)
+  finalItemPoints: 30,            // FINAL 입장 때 남은 아이템 1개를 바꿔 주는 조각(0이면 바꾸지 않음)
 
   /* 스테이지별 미션 목록. on:false 면 건너뛴다. quiz 는 count 문항. */
   missions: {
@@ -24,7 +25,7 @@ window.SL_CONFIG = {
     ],
     s4: [
       { id: 's4-ten', type: 'ten', name: '정확히 10초', on: true },
-      { id: 's4-predict', type: 'predict', name: '위치 예측', on: true },
+      { id: 's4-predict', type: 'predict', name: '도착 시각 예측', on: true },
       { id: 's4-curling', type: 'curling', name: '병뚜껑 컬링', on: true },
       { id: 's4-basket', type: 'basket', name: '종이공 농구', on: true },
       { id: 's4-quiz', type: 'quiz', name: '실험 결과 예측', on: true, count: 3 }
@@ -49,8 +50,8 @@ window.SL_CONFIG = {
       rules: ['타일이 빛나는 순서를 기억한다.', '같은 순서로 터치!', '3개부터 시작해서 하나씩 늘어난다.', '가장 길게 성공한 길이가 기록.']
     },
     predict: {
-      name: '위치 예측', unit: '초 오차', better: 'low', digital: true,
-      rules: ['물체가 일정한 가속도로 움직이다 터널로 들어간다.', '처음 속도와 가속도를 보고 예측!', '물체가 목표선에 닿는다고 생각하는 순간 [지금!]', '실제 도착 시각과의 차이가 가장 작은 팀이 1위.']
+      name: '도착 시각 예측', unit: '초 오차', better: 'low', digital: true,
+      rules: ['물체가 등속 또는 등가속도로 직선 운동하다 터널로 들어간다.', '처음 속도와 가속도를 보고 예측!', '물체의 앞면이 목표선에 닿는다고 생각하는 순간 [지금!]', '실제 도착 시각과의 차이가 가장 작은 팀이 1위.']
     },
     curling: {
       name: '병뚜껑 컬링', unit: '점', better: 'high', digital: false,

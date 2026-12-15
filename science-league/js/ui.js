@@ -64,6 +64,7 @@
   SL.render = function () {
     cleanup();
     var name = SL.screenName(), root = $('screen');
+    if (name !== 'mission' && name !== 'match') ui.closeZoom();
     root.innerHTML = ''; root.className = 'scr-' + name;
     $('stage').setAttribute('data-screen', name);
     var th = SL.themeOf();
@@ -75,25 +76,79 @@
     } catch (err) {
       // 화면 하나가 깨져도 수업이 멈추지 않게: 오류를 보여 주고 교사 메뉴로 빠져나갈 수 있게 한다
       console.error(err);
+      cleanup();
       root.innerHTML = '';
-      root.appendChild(h('div.crash', h('h2', '화면을 그리다 문제가 생겼습니다'), h('p', String(err && err.message || err)),
-        h('p', '오른쪽 위 톱니(교사 메뉴)에서 미션 건너뛰기나 스테이지 이동을 눌러 계속할 수 있습니다.')));
+      root.appendChild(crashBox(err));
     }
     // 화면 단계가 바뀐 직후의 연속 터치(더블 탭)가 다음 버튼까지 누르지 않게 잠깐 막는다
     var pb = root.querySelector('[data-primary]');
     var sig = name + '/' + (pb ? pb.getAttribute('data-act') || 'dlg' : '-');
-    if (sig !== lastSig) { lastSig = sig; switchedAt = performance.now(); }
+    if (sig !== lastSig) { if (lastSig !== '') switchedAt = performance.now(); lastSig = sig; } // 맨 처음 그릴 때는 막지 않는다
     $('hud').style.display = HUD_SCREENS[name] ? '' : 'none';
     $('gear').style.display = (name === 'title') ? 'none' : '';
-    if (HUD_SCREENS[name]) hud.render();
-    if (teacherOpen) renderTeacher();
+    try { if (HUD_SCREENS[name]) hud.render(); }
+    catch (err2) { console.error(err2); $('hud').style.display = 'none'; }
+    if (teacherOpen) {
+      try { renderTeacher(); }
+      catch (err3) { console.error(err3); teacherOpen = false; $('teacher').className = ''; $('teacher').innerHTML = ''; }
+    }
   };
-  SL.save = function () { return SL.store.saveState(SL.state); };
+  /* 오류 화면: 교사 메뉴에 기대지 않고 스스로 빠져나갈 수 있는 버튼을 둔다 */
+  function crashBox(err) {
+    function act(label, fn) {
+      var b = h('button.btn.blue', { type: 'button', html: label });
+      b.addEventListener('click', function () {
+        try { fn(); SL.state = SL.store.fixState(SL.state); }
+        catch (e) { console.error(e); SL.atTitle = true; }
+        SL.save(); SL.render();
+      });
+      return b;
+    }
+    var S = SL.state, btns = h('div.crash-btns');
+    if (S && Array.isArray(S.undo) && S.undo.length) btns.appendChild(act('↩ 직전 상태로 되돌리기', function () { E.undo(); }));
+    if (S && Array.isArray(S.teams) && S.teams.length) {
+      btns.appendChild(act('지도로', function () { var s = SL.state; s.cur = null; s.screen = 'map'; s.mapFrom = s.stageIdx; }));
+      if (S.final || S.stageIdx === E.ORDER.length - 1) btns.appendChild(act('대진표로', function () {
+        var s = SL.state; s.stageIdx = E.ORDER.length - 1; s.cur = null;
+        if (s.final) { s.final.cur = null; s.final.round = null; }
+        s.screen = 'bracket';
+      }));
+    }
+    btns.appendChild(act('타이틀로', function () { SL.atTitle = true; }));
+    return h('div.crash', { 'data-crash': '' }, h('h2', '화면을 그리다 문제가 생겼습니다'), h('p', String(err && err.message || err)),
+      h('p', '아래 버튼으로 바로 이어갈 수 있습니다. 점수는 그대로입니다.'), btns);
+  }
+  var adopting = false;
+  SL.save = function (opts) {
+    var r = SL.store.saveState(SL.state, opts);
+    if (r.stale && !adopting) {
+      // 관리 화면이 그 사이 더 새로운 상태를 저장했다: 덮어쓰지 않고 그것을 읽어 다시 그린다
+      adopting = true;
+      setTimeout(function () {
+        adopting = false;
+        var s = SL.store.loadState();
+        if (s) SL.state = s;
+        ui.closeModal(); SL.render();
+      }, 0);
+    }
+    return r;
+  };
   SL.commit = function () { SL.save(); SL.render(); };
-  /* 와이프 전환과 함께 상태 바꾸기 */
-  var wiping = false;
+  /* 새 게임: 저장 번호(rev)는 이어 간다 — 새 상태가 "낡은 것"으로 취급되어 버려지지 않게 */
+  SL.resetGame = function () {
+    var rev = Math.max(SL.state && SL.state.rev || 0, SL.store.storedRev());
+    SL.state = E.newState(); SL.state.rev = rev;
+    hud.reset();
+  };
+  /* 진행 상태 저장이 실패하면 사라지지 않는 경고를 띄운다(다음 저장이 성공하면 사라짐) */
+  SL.store.onSaveResult = function (r) {
+    var w = $('savewarn');
+    if (w) w.className = r.ok ? '' : 'show';
+  };
+  /* 와이프 전환과 함께 상태 바꾸기. 전환 도중에 온 요청은 마지막 것 하나를 기억했다가 이어서 한다 */
+  var wiping = false, queued = null;
   SL.go = function (mut) {
-    if (wiping) return;
+    if (wiping) { queued = mut; return; }
     var w = $('wipe');
     wiping = true;
     SL.audio.sfx('whoosh');
@@ -102,7 +157,10 @@
       try { mut(); SL.save(); SL.render(); }
       finally {
         w.className = 'out';
-        setTimeout(function () { w.className = ''; wiping = false; }, 380);
+        setTimeout(function () {
+          w.className = ''; wiping = false;
+          if (queued) { var q = queued; queued = null; SL.go(q); }
+        }, 380);
       }
     }, 380);
   };
@@ -116,6 +174,7 @@
     b.addEventListener('click', function (e) {
       if (b.disabled) return;
       if (ui.justSwitched() && b.closest('#screen')) return;
+      if (ui.modalFresh() && b.closest('#overlay')) return; // 모달이 뜬 직후의 연속 터치는 무시
       SL.audio.sfx('click');
       fn && fn(e);
     });
@@ -149,12 +208,36 @@
     });
     box.appendChild(row);
     ov.innerHTML = ''; ov.appendChild(box); ov.className = 'show';
+    modalAt = performance.now();
     return box;
   };
+  var modalAt = -1e9;
+  ui.modalFresh = function () { return performance.now() - modalAt < 350; };
   ui.closeModal = function () { var ov = $('overlay'); ov.className = ''; ov.innerHTML = ''; };
   ui.confirm = function (msg, yes, yesLabel) {
     ui.modal({ title: msg, buttons: [{ label: '취소', cls: 'ghost' }, { label: yesLabel || '확인', cls: 'gold', fn: yes, attrs: { 'data-yes': true } }] });
   };
+
+  /* 문제 그림: 누르면 화면 가득 확대, 다시 누르면 닫힘 */
+  ui.zoomable = function (box) {
+    if (!box) return box;
+    box.classList.add('zoomable');
+    box.setAttribute('role', 'button'); box.setAttribute('aria-label', '그림 크게 보기');
+    box.appendChild(h('span.qimg-hint', '🔍 크게'));
+    box.addEventListener('click', function () {
+      if (box.classList.contains('broken')) return;
+      ui.closeZoom();
+      var pic = box.cloneNode(true);
+      pic.className = 'zoom-pic';
+      var hint = pic.querySelector('.qimg-hint'); if (hint) hint.remove();
+      var z = h('div#zoom', { role: 'dialog', 'aria-label': '확대한 그림' }, pic, h('span.zoom-close', '화면을 누르면 닫힙니다 ✕'));
+      z.addEventListener('click', ui.closeZoom);
+      $('stage').appendChild(z);
+      SL.audio.sfx('click');
+    });
+    return box;
+  };
+  ui.closeZoom = function () { var z = $('zoom'); if (z) z.remove(); };
 
   /* ── 화면 효과 ── */
   fx.flash = function (kind) {
@@ -319,7 +402,7 @@
           if (itemId === 'magnet' && E.magnetNeedsAsk(tid)) {
             var target = E.magnetTarget(tid), tc = E.charOf(target);
             ui.modal({
-              cls: 'use-modal', title: '<span class="big-ico">' + tc.ability.icon + '</span> 방패를 쓸까요?',
+              cls: 'use-modal shield-ask', title: '<span class="big-ico">' + tc.ability.icon + '</span> 방패를 쓸까요?',
               body: '<p class="who" style="color:' + tc.color + '">' + SL.esc(target.name) + '</p><p>' + SL.esc(t.name) + '의 에너지 자석이 조각을 끌어가려 합니다. 암석 방패로 막을까요? (남은 횟수 ' + target.abilityLeft + ')</p>',
               buttons: [
                 { label: '쓰지 않는다', cls: 'ghost', attrs: { 'data-no': true }, fn: function () { doItem(tid, itemId, false); } },
@@ -350,7 +433,7 @@
   SL.dialog = function (root, lines, opts) {
     opts = opts || {};
     var story = window.SL_STORY, idx = SL.clamp(opts.start || 0, 0, Math.max(0, lines.length - 1));
-    var typing = false, typeTimer = null, full = '', shownN = 0, done = false;
+    var typing = false, typeTimer = null, full = '', shownN = 0, done = false, savedIdx = opts.start || 0;
     // 등장인물(말하는 순서대로). 아르케는 SVG 아바타.
     var cast = opts.cast || [];
     if (!opts.cast) lines.forEach(function (l) { if (l.speaker && cast.indexOf(l.speaker) < 0) cast.push(l.speaker); });
@@ -394,7 +477,8 @@
         if (shownN % 3 === 1) SL.audio.sfx('type');
         if (shownN >= full.length) endType();
       }, 30);
-      if (opts.onIndex) opts.onIndex(i);
+      // 그리기만 해서는 저장하지 않는다 — 대사 번호가 실제로 바뀌었을 때만 알린다
+      if (opts.onIndex && i !== savedIdx) { savedIdx = i; opts.onIndex(i); }
     }
     function endType() { clearInterval(typeTimer); typing = false; textEl.textContent = full; hint.style.visibility = ''; }
     function finish() {
@@ -494,7 +578,7 @@
       var jump = h('div.t-row.jump', h('span.t-label', '스테이지 이동'));
       E.ORDER.forEach(function (id) {
         jump.appendChild(tbtn(story.stages[id].no.replace('STAGE ', 'S'), function () {
-          ui.confirm(story.stages[id].name + ' 앞으로 이동할까요? (점수는 그대로)', function () { ui.toggleTeacher(false); SL.go(function () { E.jumpStage(id); }); });
+          ui.confirm(story.stages[id].name + ' 앞으로 이동할까요?<br><small>점수·능력·아이템은 그대로입니다. 지금 하던 미션과 토너먼트 대진·경기 결과는 지워집니다.</small>', function () { ui.toggleTeacher(false); SL.go(function () { E.jumpStage(id); }); });
         }, E.stageId() === id ? 'cur' : ''));
       });
       body.appendChild(jump);

@@ -78,8 +78,8 @@
       qc.treasure ? h('span.q-treasure', '🎁 보물 문제 · 정답 팀 아이템') : null);
 
     var textEl = h('div.qtext', d.text);
-    var img = SL.qImage(d.image);
-    var top = h('div.qtop', textEl, img);
+    var img = ui.zoomable(SL.qImage(d.image));
+    var top = h('div.qtop', textEl);
 
     var body = null;
     if (d.type === 'mc') {
@@ -104,7 +104,9 @@
         ans = h('div.answer', h('span.a-label', '정답'), h('b.a-text', d.answer || '선생님이 직접 공개!'), d.explanation ? h('p.a-exp', d.explanation) : null);
       }
     }
-    var board = h('div.qboard', { class: 'ph-' + qc.phase + (d.penalty > 0 ? ' danger' : '') + (qc.treasure ? ' treasure' : '') }, head, top, body, ans);
+    // 그림이 있는 문제: 문장은 위에 한 줄로, 그 아래 왼쪽에 보기·오른쪽에 그림을 크게 둔다(그림을 누르면 화면 가득 확대)
+    var board = h('div.qboard', { class: 'ph-' + qc.phase + (d.penalty > 0 ? ' danger' : '') + (qc.treasure ? ' treasure' : '') + (img ? ' has-img' : ''), 'data-qid': d.id },
+      head, top, img ? h('div.qrow', body ? h('div.qrow-left', body) : null, img) : body, ans);
 
     // 타이머 + 버튼
     var R = 118, CIRC = 2 * Math.PI * R;
@@ -133,7 +135,7 @@
       if (ask.length) {
         var t = E.team(ask[0]), tc = E.charOf(t);
         ui.modal({
-          cls: 'use-modal', title: '<span class="big-ico">' + tc.ability.icon + '</span> 방패를 쓸까요?',
+          cls: 'use-modal shield-ask', title: '<span class="big-ico">' + tc.ability.icon + '</span> 방패를 쓸까요?',
           body: '<p class="who" style="color:' + tc.color + '">' + SL.esc(t.name) + '</p><p>위험 문제 오답으로 조각 ' + d.penalty + '개를 잃습니다. 암석 방패로 막을까요? (남은 횟수 ' + t.abilityLeft + ')</p>',
           buttons: [
             { label: '쓰지 않는다', cls: 'ghost', attrs: { 'data-no': true }, fn: function () { E.qSetShield(t.id, false); applyFlow(); } },
@@ -174,7 +176,9 @@
         }
         if (!qc.paused && left <= 0) { E.qTimeup(); SL.audio.sfx('timeup'); fx.flash('red'); SL.commit(); }
       };
-      tick(); ui.every(tick, 100);
+      // 첫 검사는 다음 틱에: 그리는 도중에 시간 종료 → 다시 그리기가 겹치지 않게
+      paint(Math.max(0, qc.paused ? qc.left : qc.endsAt - Date.now()), qc.paused ? '일시정지' : '남은 시간');
+      ui.later(tick, 0); ui.every(tick, 100);
       actions.appendChild(ui.btn('정답 공개', 'gold huge', reveal, { 'data-act': 'q-reveal', 'data-primary': true }));
       actions.appendChild(ui.btn(qc.paused ? '▶ 계속' : '⏸ 일시정지', 'ghost', function () { E.qPause(); SL.commit(); }, { 'data-act': 'q-pause' }));
     } else if (qc.phase === 'timeup') {
@@ -197,12 +201,12 @@
     }
 
     root.appendChild(h('div.quiz', SL.hostBox(), board, side));
-    fitText(board, textEl);
+    fitText(board, textEl, img ? 50 : 72);
   }
 
   /* 긴 문제는 글자를 줄여서 판 안에 넣는다 */
-  function fitText(board, textEl) {
-    var size = 72, top = textEl.parentNode;
+  function fitText(board, textEl, start) {
+    var size = start || 72, top = textEl.parentNode;
     textEl.style.fontSize = size + 'px';
     while (size > 30 && (textEl.offsetHeight > top.clientHeight + 2 || board.scrollHeight > board.clientHeight + 2)) {
       size -= 3; textEl.style.fontSize = size + 'px';
