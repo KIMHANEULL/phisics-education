@@ -82,10 +82,34 @@
     if (e.target.id === 'overlay' && !ui.modalFresh()) ui.closeModal(); // 바깥을 누르면 닫힘(뜬 직후의 연속 터치는 무시)
   });
 
+  /* 스페이스/엔터는 포커스가 어디 있든 화면의 주 버튼(data-primary)으로만 간다.
+   * 방금 누른 [실격]·[+]·톱니 같은 버튼에 포커스가 남아 있어도 브라우저가 그 버튼을 다시 누르지 않게 막는다.
+   * 그대로 두는 경우(false): 입력 칸, 열린 모달, 물러난 창, 놀이판의 [시작]/[출발](data-keybtn — 스스로 처리),
+   * 주 버튼이 없는 화면(타이틀·팀 만들기 등)에서 Tab 으로 고른 버튼. */
+  function ownsKey(e) {
+    if (e.key !== ' ' && e.key !== 'Enter') return false;
+    var t = e.target, tag = (t && t.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return false;
+    if (SL.store.readonly || document.getElementById('overlay').className === 'show') return false;
+    if (tag === 'BUTTON') {
+      if (t.hasAttribute('data-keybtn')) return false;
+      if (!document.querySelector('#screen [data-primary]') && t.closest('#screen')) return false;
+    }
+    return true;
+  }
+  // 버튼을 터치·클릭한 뒤에는 포커스를 거둔다(키보드 Tab 으로 고른 포커스는 그대로 둔다)
+  document.addEventListener('click', function (e) {
+    var b = e.detail > 0 && e.target && e.target.closest && e.target.closest('button');
+    if (b && !b.hasAttribute('data-keybtn') && document.activeElement === b) b.blur();
+  });
+  document.addEventListener('keyup', function (e) { if (ownsKey(e)) e.preventDefault(); });
+
   document.addEventListener('keydown', function (e) {
     var tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (SL.store.readonly) return; // 물러난 창은 키보드로도 움직이지 않는다
+    var mine = ownsKey(e);
+    if (mine) e.preventDefault(); // 포커스가 남은 버튼의 기본 click 을 막는다(키 반복 포함)
     if (e.repeat) return; // 키를 누르고 있어 거듭 들어오는 입력은 한 번으로 친다
     var modalOpen = document.getElementById('overlay').className === 'show';
     if (e.key === 'Escape') { if (modalOpen) ui.closeModal(); else ui.toggleTeacher(false); return; }
@@ -94,8 +118,7 @@
     if (e.key === 'f' || e.key === 'F') { ui.fullscreen(); return; }
     if (e.key === ' ' || e.key === 'Enter') {
       // 스페이스/엔터 = 화면의 주 버튼(리모컨·키보드 진행용)
-      if (tag === 'BUTTON') return;
-      e.preventDefault();
+      if (!mine) return;
       if (SL.busy()) return; // 화면 전환 중에 한 번 더 눌린 것은 버린다(다음 화면의 버튼까지 누르지 않게)
       var p = document.querySelector('#screen [data-primary]');
       // 아직 누를 수 없는 버튼(지도에서 말이 움직이는 동안 등)은 키보드로도 누르지 않는다

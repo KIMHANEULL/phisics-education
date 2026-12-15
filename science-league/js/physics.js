@@ -57,9 +57,13 @@ window.SL = window.SL || {};
    *   tTunnel = min( max(1.5초, 도착 시각의 45%), 도착 시각의 80% )
    * 터널 안에서도 같은 가속도로 같은 운동을 계속한다(가려질 뿐 운동은 바뀌지 않는다).
    * 잘못 넣은 문제는 바로 예외를 던진다 — 숨기지 않는다:
+   *   v0·a·goal 이 유한한 숫자(number)가 아님(문자열 '10', NaN, Infinity, 빠진 값),
    *   goal ≤ 0, 처음 속도 v0 < 0(뒤로 출발), 닿을 수 없음(a ≠ 0 이고 판별식 v0² + 2·a·goal ≤ 0, 또는 a = 0 이고 v0 = 0),
    *   목표선을 양(+)의 속도로 지나지 않음. */
   P.buildPredict = function (c) {
+    ['v0', 'a', 'goal'].forEach(function (k) {
+      if (!c || typeof c[k] !== 'number' || !isFinite(c[k])) throw new Error('도착 시각 예측: ' + k + ' 은(는) 유한한 숫자여야 합니다 ' + JSON.stringify(c));
+    });
     if (!(c.goal > 0)) throw new Error('도착 시각 예측: goal 은 0보다 커야 합니다 ' + JSON.stringify(c));
     if (!(c.v0 >= 0)) throw new Error('도착 시각 예측: 처음 속도 v0 은 0 이상이어야 합니다 ' + JSON.stringify(c));
     if (c.a !== 0 && c.v0 * c.v0 + 2 * c.a * c.goal <= 0) throw new Error('도착 시각 예측: 목표선에 닿지 못하는 문제입니다 ' + JSON.stringify(c));

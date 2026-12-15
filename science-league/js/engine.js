@@ -117,7 +117,8 @@
     add(sc, '점수 변화'); add(ab, '능력 횟수 변화'); add(it, '아이템 변화');
     if (u.full) {
       var a = u.full.cur || {}, b = st.cur || {};
-      add(diff(a.mini && a.mini.results, b.mini && b.mini.results), '미니게임 기록');
+      // 같은 미션 화면 안에서 달라진 것만 센다. 스테이지 클리어를 되돌릴 때는 미니게임 기록·판정이 그대로 돌아오므로 세지 않는다
+      if (a.mini && b.mini && a.mIdx === b.mIdx) add(diff(a.mini.results, b.mini.results), '미니게임 기록');
       var qa = a.q && a.q.cur, qb = b.q && b.q.cur;
       if (a.q && b.q && b.q.idx > a.q.idx) add(b.q.idx - a.q.idx, '넘어간 문제');
       else if (qa && qb && qa.id === qb.id) add(diff(qa.marks, qb.marks), '정답·오답 판정');
@@ -344,8 +345,9 @@
     var st = S(), c = st.cur, q = c && c.q;
     if (st.screen !== 'mission' || !q) return false;
     if (expect != null && q.idx !== expect) return false;
+    if (q.idx + 1 >= q.ids.length) return advance(); // 마지막 문제: 번호는 그대로 둔다(클리어를 되돌리면 "Q5 / 5"로 돌아오게)
     q.idx++;
-    if (q.idx >= q.ids.length || !E.startQuestion()) return advance();
+    if (!E.startQuestion()) return advance();
     return true;
   };
 
@@ -513,6 +515,7 @@
   E.miniRestart = function () {
     var c = S().cur, mini = c && c.mini;
     if (!mini || mini.applied) return false;
+    if (typeof mini.pc === 'number') mini.pcPrev = mini.pc; // 직전 문제는 다음 뽑기에서 뺀다(새로고침 뒤에도)
     mini.results = {}; mini.turn = 0; mini.phase = 'play'; mini.round = (mini.round || 0) + 1; mini.pc = null;
     return true;
   };

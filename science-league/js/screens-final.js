@@ -61,9 +61,10 @@
       }).join(' · '));
       if (!conv.seen) { conv.seen = true; SL.save(); SL.audio.sfx('item'); }
     }
+    // 안내는 한 줄로(준결승 상자·점수판과 겹치지 않게): 「교사 지정 승」 설명이 필요하면 교사 메뉴 안내 자리에 넣는다
     wrap.appendChild(h('div.br-foot', h('div.br-notes',
-      h('span', need * 2 - 1 + '판 ' + need + '선승 · FINAL 에서는 능력과 아이템을 쓰지 않습니다 · 승자 지정·대진 변경은 교사 메뉴(T)·관리 화면'),
-      anyManual ? h('span.br-manual-note', '「교사 지정 승」: ●는 실제로 이긴 판 수이고, 승자는 선생님이 따로 정했습니다') : null, convLine), btn));
+      h('div.br-line', h('span', need * 2 - 1 + '판 ' + need + '선승 · FINAL 에서는 능력과 아이템을 쓰지 않습니다' + (anyManual ? '' : ' · 승자 지정·대진 변경은 교사 메뉴(T)·관리 화면')),
+        anyManual ? h('span.br-manual-note', '「교사 지정 승」: ●는 실제로 이긴 판 수, 승자는 선생님이 따로 정함') : null), convLine), btn));
     root.appendChild(wrap);
   };
 
@@ -222,7 +223,8 @@
   /* 도착 시각 예측: 같은 물체, 각자 [지금!] */
   DUEL.predict = function (area, teams, win, r, live) {
     // 이 판의 문제는 한 번 뽑아 기억해 둔다(출발 전에 화면이 다시 그려져도 문제가 바뀌지 않게)
-    if (!(typeof r.pc === 'number' && P.PREDICT_CASES[r.pc])) { r.pc = SL.pickPredictIdx(); SL.save(); }
+    if (!(typeof r.pc === 'number' && P.PREDICT_CASES[r.pc])) { r.pc = SL.pickPredictIdx(r.pcPrev); SL.save(); }
+    var pcIdx = r.pc, roundNo = r.no;
     var pc = P.buildPredict(P.PREDICT_CASES[r.pc]), tr = SL.predictTrack(pc), state = 'idle', t0 = 0, press = [null, null];
     SL._pred = { pc: pc, state: function () { return state; } };
     tr.setTime(0);
@@ -241,8 +243,15 @@
       if (state !== 'run') return;
       state = 'end'; tr.reveal();
       press.forEach(function (s, i) { if (s != null) tr.ghost(s, teams[i].name, E.charOf(teams[i]).color); });
-      var e = press.map(function (s) { return s == null ? 99 : Math.abs(s - pc.tGoal); });
-      if (Math.abs(e[0] - e[1]) < 0.005) { ui.toast('무승부! 다시 한 번'); ui.release(); r.pc = null; ui.later(function () { SL.render(); }, 1800); return; }
+      // 승패는 화면에 보이는 소수 둘째 자리 값으로 가린다(표시가 같으면 무승부)
+      var e = press.map(function (s) { return s == null ? 99 : SL.predictErr(s, pc.tGoal); });
+      if (e[0] === e[1]) {
+        ui.toast('무승부! 다시 한 번'); ui.release();
+        // 다음 판은 새 문제로: 지금의 진행 상태에 적는다(그 사이 관리 화면이 상태를 바꿔 r 이 낡았을 수 있다)
+        var f2 = SL.state.final, rr = f2 && f2.round;
+        if (SL.state.screen === 'match' && rr && rr.kind === 'predict' && rr.no === roundNo && rr.pc === pcIdx) { rr.pcPrev = pcIdx; rr.pc = null; SL.save(); }
+        ui.later(function () { SL.render(); }, 1800); return;
+      }
       var w = e[0] < e[1] ? 0 : 1;
       win(w, '실제 ' + pc.tGoal.toFixed(2) + '초 · ' + press.map(function (s) { return s == null ? '–' : s.toFixed(2) + '초'; }).join(' vs '));
     }
@@ -250,7 +259,7 @@
       p.addEventListener('pointerdown', function (e) {
         e.preventDefault();
         if (state !== 'run' || press[i] != null) return;
-        press[i] = (performance.now() - t0) / 1000; p.classList.add('locked'); p.lastChild.textContent = '누름!'; SL.audio.sfx('mark');
+        press[i] = SL.round2((performance.now() - t0) / 1000); p.classList.add('locked'); p.lastChild.textContent = '누름!'; SL.audio.sfx('mark');
         if (press[0] != null && press[1] != null) finish();
       });
     });
@@ -289,7 +298,7 @@
     if (S.revealed === 'drum') {
       stageEl.appendChild(h('div.ch-drum', h('small', '코어에 불을 붙일 점화자는…'), h('b', '?')));
       SL.audio.sfx('drum');
-      ui.later(function () { S.revealed = true; SL.save(); show(true); }, 2300);
+      ui.later(function () { S.revealed = true; SL.save(); ui.guard(); show(true); }, 2300); // 발표 순간의 연타가 [엔딩 보기]까지 누르지 않게
     } else show(false);
   };
 

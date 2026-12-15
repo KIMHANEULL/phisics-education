@@ -206,6 +206,8 @@
   /* ── 버튼 ── */
   var lastSig = '', switchedAt = -1e9;
   ui.justSwitched = function () { return performance.now() - switchedAt < 260; };
+  /* 다시 그리지 않고 주 버튼을 새로 붙인 곳에서 부른다: 방금 그 순간의 연타(두 번째 Space·더블 탭)가 새 버튼까지 누르지 않게 */
+  ui.guard = function () { switchedAt = performance.now(); };
   ui.btn = function (label, cls, fn, attrs) {
     var b = h('button.btn', { type: 'button', class: cls || '', html: label });
     if (attrs) Object.keys(attrs).forEach(function (k) { if (attrs[k] != null && attrs[k] !== false) b.setAttribute(k, attrs[k] === true ? '' : attrs[k]); });

@@ -96,7 +96,7 @@
     };
     if (type === 'predict') {
       // 한 시도에서는 모든 팀이 같은 문제: 처음 그릴 때 한 번 뽑아 저장해 둔다
-      if (!validCase(mini.pc)) { mini.pc = SL.pickPredictIdx(); SL.save(); }
+      if (!validCase(mini.pc)) { mini.pc = SL.pickPredictIdx(mini.pcPrev); SL.save(); }
       ctl.pc = P.buildPredict(P.PREDICT_CASES[mini.pc]);
     }
     G[type](box, function (v, dq, text, extra) {
@@ -107,6 +107,7 @@
       E.miniSet(tid, v, dq, extra); SL.save();
       SL.audio.sfx(dq ? 'bad' : 'ok');
       if (!dq) { var p = ui.pos(box); fx.burst(p.x, p.y, [c.color, '#fff', '#fde047'], 22); }
+      ui.guard(); // 멈춘 직후의 두 번째 Space·터치가 [다음 팀]까지 누르지 않게
       showRecord(m.results[tid]);
     }, ctl);
   }
@@ -147,7 +148,9 @@
         }
         // 「도착 시각 예측」: 누른 시각은 실제 도착 시각과 함께, 모든 팀이 끝난 뒤에만 보여 준다
         var t = showPredict && pc && typeof rec.t === 'number' && !rec.dq ? rec.t : null;
-        o.note.textContent = t == null ? '' : '누른 시각 ' + t.toFixed(2) + '초 (' + (Math.abs(t - pc.tGoal) < 0.005 ? '정확!' : Math.abs(t - pc.tGoal).toFixed(2) + '초 ' + (t > pc.tGoal ? '늦음' : '빠름')) + ')';
+        // 오차는 화면에 보이는 소수 둘째 자리 값끼리 뺀 값(「실제 − 누른 = 오차」가 화면에서 맞게)
+        var dt = t == null ? 0 : SL.predictErr(t, pc.tGoal);
+        o.note.textContent = t == null ? '' : '누른 시각 ' + t.toFixed(2) + '초 (' + (dt === 0 ? '정확!' : dt.toFixed(2) + '초 ' + (t > pc.tGoal ? '늦음' : '빠름')) + ')';
       });
       revealEl.innerHTML = '';
       if (pc && showPredict) {
@@ -243,9 +246,12 @@
   /* ───────── 정확히 10초 ───────── */
   G.ten = function (box, done, ctl) {
     var digits = h('div.ten-digits', '0.00'), cap = h('div.ten-cap', '[시작]을 누르면 시계가 움직입니다');
-    var t0 = 0, running = false, ended = false;
-    var btn = ui.btn('시작', 'gold giant', function () {
+    var t0 = 0, running = false, ended = false, held = false;
+    /* 시작 직후(SL.MIN_RUN_MS)의 멈춤 입력은 받지 않는다 — [시작]을 누른 그 손·그 키가 바로 멈추지 않게 */
+    function canStop() { return running && !ended && performance.now() - t0 >= SL.MIN_RUN_MS; }
+    var btn = ui.btn('시작', 'gold giant', function (e) {
       if (ended) return;
+      if (running && e && e.detail === 0 && held) return; // 키를 누르고 있어 생긴 click 은 멈춤이 아니다
       if (!running) {
         running = true; t0 = performance.now(); btn.innerHTML = '멈춤!'; btn.classList.add('red');
         if (ctl && ctl.live) ctl.live();
@@ -257,16 +263,20 @@
           else if (!digits.classList.contains('hidden')) { digits.textContent = '?.??'; digits.classList.add('hidden'); cap.textContent = '10.00초라고 생각될 때 멈춤!'; }
           if (t > 30) stop(now);
         });
-      } else stop(performance.now()); // 다른 방법으로 눌린 경우(터치·마우스·키보드는 아래에서 누르는 순간에 먼저 처리)
-    }, { 'data-act': 'ten-btn' });
+      } else if (canStop()) stop(performance.now()); // 다른 방법으로 눌린 경우(터치·마우스·키보드는 아래에서 누르는 순간에 먼저 처리)
+    }, { 'data-act': 'ten-btn', 'data-keybtn': true });
     // 손을 뗄 때(click)가 아니라 누르는 순간의 시각을 잰다 — 터치·마우스(pointerdown)도 키보드 Space/Enter(keydown)도, 맞대결과 같은 기준
-    btn.addEventListener('pointerdown', function () { if (running && !ended) stop(performance.now()); });
+    btn.addEventListener('pointerdown', function () { if (canStop()) stop(performance.now()); });
     btn.addEventListener('keydown', function (e) {
-      if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && running && !ended) { e.preventDefault(); stop(performance.now()); }
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+      if (e.repeat) { e.preventDefault(); return; } // 꾹 누르고 있는 키는 한 번으로 친다(거듭 click 이 나지 않게)
+      held = true;
+      if (running && !ended) { e.preventDefault(); if (canStop()) stop(performance.now()); }
     });
+    btn.addEventListener('keyup', function () { held = false; });
     function stop(now) {
       if (ended) return;
-      running = false; ended = true;
+      running = false; ended = true; btn.blur();
       var t = (now - t0) / 1000, err = P.tenError(t);
       digits.classList.remove('hidden'); digits.classList.add('final');
       digits.textContent = t.toFixed(2);
@@ -411,15 +421,27 @@
       h('span', h('small', '목표선까지'), h('b', pc.goal + ' m')),
       h('span.kind', pc.a === 0 ? '등속 운동' : (pc.a > 0 ? '점점 빨라짐' : '점점 느려짐')));
   };
-  /* 문제 번호 뽑기: 목록을 한 바퀴 돌 때까지 같은 문제가 다시 나오지 않게 */
-  var usedCases = [];
-  SL.pickPredictIdx = function () {
-    var n = P.PREDICT_CASES.length, i, tries = 0;
-    if (usedCases.length >= n) usedCases = [];
-    do { i = SL.rand(n); } while (usedCases.indexOf(i) >= 0 && ++tries < 400);
-    usedCases.push(i);
+  /* 문제 번호 뽑기: 목록을 한 바퀴 돌 때까지 같은 문제가 다시 나오지 않게.
+   * 직전에 뽑은 문제와 avoid(저장해 둔 직전 문제 번호 — 새로고침 뒤에도 남는다)는 한 바퀴가 새로 시작될 때도 뺀다. */
+  var usedCases = [], lastCase = null;
+  SL.pickPredictIdx = function (avoid) {
+    var n = P.PREDICT_CASES.length, all = [], i;
+    for (i = 0; i < n; i++) all.push(i);
+    function free(skipUsed) {
+      return all.filter(function (k) { return (n < 2 || (k !== avoid && k !== lastCase)) && !(skipUsed && usedCases.indexOf(k) >= 0); });
+    }
+    var list = free(true), tries = 0;
+    if (!list.length) { usedCases = []; list = free(false); }
+    do { i = SL.rand(n); } while (list.indexOf(i) < 0 && ++tries < 200);
+    // 끝내 못 뽑았을 때(무작위가 한 값만 내는 경우): 직전 문제만 아니면 받아들이고, 직전 문제면 남은 것 중에서 고른다
+    if (list.indexOf(i) < 0 && free(false).indexOf(i) < 0) i = list[SL.rand(list.length)];
+    usedCases.push(i); lastCase = i;
     return i;
   };
+  /* 누른 시각은 소수 둘째 자리로 맞춘 값을 쓴다. 오차도 그 값에서 구해, 화면의 「실제 − 누른 = 오차」가 항상 맞는다 */
+  SL.round2 = function (t) { return Math.round(t * 100) / 100; };
+  SL.predictErr = function (t2, tGoal) { return Math.round(Math.abs(t2 * 100 - tGoal * 100)) / 100; };
+  SL.MIN_RUN_MS = 300;
   SL.pickPredict = function () { return P.buildPredict(P.PREDICT_CASES[SL.pickPredictIdx()]); };
   /* 시계 표시는 버림(0.96초를 "1.0"으로 보이지 않게) */
   SL.clockText = function (t) { return (Math.floor(Math.max(0, t) * 10) / 10).toFixed(1) + ' s'; };
@@ -429,10 +451,12 @@
   G.predict = function (box, done, ctl) {
     var pc = (ctl && ctl.pc) || SL.pickPredict(), tr = SL.predictTrack(pc);
     var clock = h('div.pr-clock', '0.0 s'), cap = h('div.pr-cap', '[출발]을 누르면 공이 움직입니다. 공의 앞면(오른쪽 끝)이 기준!');
-    var t0 = 0, state = 'idle', pressed = null;
+    var t0 = 0, state = 'idle', pressed = null, held = false;
+    function canPress() { return state === 'run' && performance.now() - t0 >= SL.MIN_RUN_MS; } // 출발 직후의 입력은 받지 않는다
     SL._pred = { pc: pc, state: function () { return state; } }; // 자동 검사용
     tr.setTime(0);
-    var btn = ui.btn('출발', 'gold giant', function () {
+    var btn = ui.btn('출발', 'gold giant', function (e) {
+      if (state === 'run' && e && e.detail === 0 && held) return; // 키를 누르고 있어 생긴 click 은 누름이 아니다
       if (state === 'idle') {
         state = 'run'; t0 = performance.now(); btn.innerHTML = '지금!'; btn.classList.add('red'); SL.audio.sfx('go');
         if (ctl && ctl.live) ctl.live();
@@ -444,21 +468,25 @@
           clock.textContent = t < pc.tTunnel ? SL.clockText(t) : '?.? s';
           if (t > pc.tGoal + P.PREDICT_SHOW_AFTER) press(now);
         });
-      } else if (state === 'run') press(performance.now()); // 다른 방법으로 눌린 경우(터치·마우스·키보드는 아래에서 누르는 순간에 먼저 처리)
-    }, { 'data-act': 'pr-btn' });
+      } else if (canPress()) press(performance.now()); // 다른 방법으로 눌린 경우(터치·마우스·키보드는 아래에서 누르는 순간에 먼저 처리)
+    }, { 'data-act': 'pr-btn', 'data-keybtn': true });
     // 손을 뗄 때(click)가 아니라 누르는 순간의 시각을 잰다 — 터치·마우스(pointerdown)도 키보드 Space/Enter(keydown)도, 맞대결과 같은 기준
-    btn.addEventListener('pointerdown', function () { if (state === 'run') press(performance.now()); });
+    btn.addEventListener('pointerdown', function () { if (canPress()) press(performance.now()); });
     btn.addEventListener('keydown', function (e) {
-      if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && state === 'run') { e.preventDefault(); press(performance.now()); }
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+      if (e.repeat) { e.preventDefault(); return; } // 꾹 누르고 있는 키는 한 번으로 친다
+      held = true;
+      if (state === 'run') { e.preventDefault(); if (canPress()) press(performance.now()); }
     });
+    btn.addEventListener('keyup', function () { held = false; });
     function press(now) {
       if (state !== 'run') return;
-      state = 'end'; pressed = (now - t0) / 1000;
-      var err = Math.round(Math.abs(pressed - pc.tGoal) * 100) / 100;
-      btn.disabled = true;
+      state = 'end'; pressed = SL.round2((now - t0) / 1000);
+      var err = SL.predictErr(pressed, pc.tGoal);
+      btn.disabled = true; btn.blur();
       clock.textContent = '?.? s';
       cap.textContent = '오차 ' + err.toFixed(2) + '초! 실제 도착 시각과 누른 시각은 모든 팀이 끝난 뒤 결과 표에서 공개합니다.';
-      done(err, false, '실제 도착 시각은 결과 표에서 공개', { t: Math.round(pressed * 100) / 100 });
+      done(err, false, '실제 도착 시각은 결과 표에서 공개', { t: pressed });
     }
     box.appendChild(h('div.pr', SL.predictInfo(pc), tr.el, h('div.pr-bottom', clock, cap, btn)));
   };
