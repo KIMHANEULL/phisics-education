@@ -198,10 +198,10 @@ h1,h2,h3{margin:.2em 0}
 @keyframes lungeL{50%{transform:translateX(-9rem) scale(1.15) rotate(-10deg)}}
 .hurt .char{animation:hurt .6s .25s}
 @keyframes hurt{20%,60%{translate:-.8rem 0;filter:brightness(3) drop-shadow(0 0 1rem red)}40%,80%{translate:.8rem 0}}
-.ko{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;background:#000b;z-index:20;opacity:0;animation:fadein .5s .9s forwards}
+.ko{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;background:#000b;z-index:20;opacity:0;pointer-events:none;animation:fadein .5s .9s forwards}
 .ko .char{width:16rem;height:16rem}
 .ko h1{font-size:4.5rem;color:var(--gold);margin:0}
-@keyframes fadein{to{opacity:1}}
+@keyframes fadein{to{opacity:1;pointer-events:auto}}
 .aq{display:flex;flex-direction:column;gap:.8rem}
 .aq .qtext{font-size:2rem}
 .aq .opt{font-size:1.3rem}
@@ -434,7 +434,7 @@ function parseSet(text, kind){
     const p=raw.split('|').map(s=>s.trim());
     if(kind==='mini'){
       if(!p[0]){ errs.push(`${n+1}번째 줄: 이름이 비어 있어요`); return; }
-      out.push({name:p[0], how:p[1]||'', concept:p[2]||'', sec:parseInt(p[3])||60, tool:(p[4]||'').toLowerCase()});
+      out.push({name:p[0], how:p[1]||'', concept:p[2]||'', sec:Math.max(5,parseInt(p[3])||60), tool:(p[4]||'').toLowerCase()});
       return;
     }
     if(p.length<4 || !p[1]){ errs.push(`${n+1}번째 줄: "분류 | 문제 | 보기 | 정답" 처럼 | 가 3개 이상 필요해요`); return; }
@@ -443,7 +443,9 @@ function parseSet(text, kind){
     if(!ans) errs.push(`${n+1}번째 줄: 정답이 비어 있어요 (모르면 ??? 라고 적기)`);
     else if(opts.length && !ans.includes('???') && !opts.includes(ans) && !/^[1-9]$/.test(ans))
       errs.push(`${n+1}번째 줄: 정답 "${ans}" 이(가) 보기 중에 없어요 (보기 글자와 똑같이 적거나 번호로 적기)`);
-    out.push({cat:p[0]||'문제', q:p[1], opts, ans, exp:p[4]||'', risk:/★|도전/.test(p[5]||'')});
+    if(opts.length && /^[1-9]$/.test(ans) && !opts.includes(ans) && +ans>opts.length) errs.push(`${n+1}번째 줄: 정답 번호 ${ans} 이(가) 보기 개수(${opts.length})보다 커요`);
+    const starOnly=/^★$/.test(p[4]||'');
+    out.push({cat:p[0]||'문제', q:p[1], opts, ans, exp:starOnly?'':(p[4]||''), risk:starOnly||/★|도전/.test(p[5]||'')});
   });
   return {out,errs};
 }
@@ -610,7 +612,7 @@ function vScorebar(){
 }
 
 function vTitle(){
-  const hasProgress = S.teams.some(t=>t.score) || Object.keys(S.done).length;
+  const hasProgress = S.teams.some(t=>t.score) || Object.keys(S.done).length || Object.keys(S.seen).length || !!S.prevScreen || !!S.tour;
   return `<div class="title-wrap">
     <div class="title-sub">SCIENCE LEAGUE</div>
     <h1 class="title-main">사이언스 리그<br>4개의 세계</h1>
@@ -785,7 +787,7 @@ function fighterHTML(id, side, m){
   return `<div class="fighter ${side}" id="f-${id}">
     <div class="fname" style="color:${c.color}">${esc(t.name)} ${t.shield?'🛡️':''} ${m.double===id?'⚡x2':''}</div>
     ${charHTML(id,'bounce')}
-    ${hpHTML(m.hp[id], S.settings.hits)}
+    ${hpHTML(m.hp[id], m.max||S.settings.hits)}
     <button class="btn sm ${t.used?'ghost':'gold'}" data-a="ability" data-v="${id}" ${t.used?'disabled':''}>${t.used?'능력 사용함':'⚡ '+esc(c.ability)}</button>
     ${m.revealed && !m.resolved? `<div class="mark ${m.marks[id]===true?'ok':m.marks[id]===false?'no':''}" style="--c:${c.color};width:100%" data-a="amark" data-v="${id}"><div class="st">${m.marks[id]===true?'✔ 정답':m.marks[id]===false?'✖ 오답':'눌러서 채점'}</div></div>`:''}
   </div>`;
@@ -887,12 +889,14 @@ function drawSettings(){
     <div class="tabs">${tabs.map(([k,n])=>`<button class="btn sm ${k===setTab?'on':'ghost'}" data-s="tab" data-v="${k}">${n}</button>`).join('')}</div>${body}</div>`;
 }
 function confirmBox(msg, yes){
+  if(document.getElementById('cYes')) return;
   const m=document.createElement('div'); m.className='modal-bg'; m.style.zIndex=120;
   m.innerHTML=`<div class="panel" style="max-width:34rem;text-align:center"><div style="font-size:1.4rem;font-weight:800;white-space:pre-wrap;margin-bottom:1rem">${esc(msg)}</div>
     <div class="row" style="justify-content:center"><button class="btn gold" id="cYes">확인</button><button class="btn ghost" id="cNo">취소</button></div></div>`;
   document.body.appendChild(m);
   m.querySelector('#cYes').onclick=()=>{m.remove(); yes();};
   m.querySelector('#cNo').onclick=()=>m.remove();
+  m.querySelector('#cYes').focus();
 }
 
 /* ---------------- 동작 ---------------- */
@@ -930,7 +934,7 @@ function useAbility(id){
   const doIt=(fn)=>confirmBox(`${t.name}\n⚡ ${c.ability} 사용할까요?`, ()=>{ pushHist(); fn(); t.used=true; SFX.ability(); banner(`⚡ ${cname(id)} : ${c.ability}!`, c.color); render(); });
   if(id==='newdong'){
     if(!inQuestion()) return toast('문제를 연 다음에 쓸 수 있어요');
-    if(arena){ if(arena.resolved) return toast('다음 문제에서 쓰세요'); return doIt(()=>{arena.double=id;}); }
+    if(arena){ if(arena.revealed) return toast('정답 공개 전에만 쓸 수 있어요'); return doIt(()=>{arena.double=id;}); }
     if(S.cur.revealed) return toast('정답 공개 전에만 쓸 수 있어요');
     return doIt(()=>{S.cur.double=true;});
   }
@@ -941,7 +945,7 @@ function useAbility(id){
     const list=Q[S.stage], used=S.used[S.stage];
     const pool=[...list.keys()].filter(i=>i!==S.cur.idx && !used.includes(i));
     if(!pool.length) return toast('바꿀 문제가 남아 있지 않아요');
-    return doIt(()=>{ used.push(S.cur.idx); const ni=pool[Math.floor(Math.random()*pool.length)]; S.cur.idx=ni; timerSet(S.settings.t[S.stage]); });
+    return doIt(()=>{ if(!used.includes(S.cur.idx)) used.push(S.cur.idx); const ni=pool[Math.floor(Math.random()*pool.length)]; S.cur.idx=ni; timerSet(S.settings.t[S.stage]); });
   }
   if(id==='banarung'){
     if(!inQuestion()) return toast('문제 중에 쓸 수 있어요');
@@ -973,7 +977,7 @@ function applyQuestion(){
 }
 function doAttack(){
   const tr=S.tour, m=tr.matches[tr.cur];
-  pushHist();
+  timerStop(); pushHist();
   const dmgTo={[m.a]:0,[m.b]:0}, opp={[m.a]:m.b,[m.b]:m.a};
   for(const id of [m.a,m.b]) if(m.marks[id]===true) dmgTo[opp[id]] += (m.double===id?2:1);
   const blocked={};
@@ -1007,7 +1011,7 @@ function doAttack(){
 
 const ACT={
   newGame(){
-    const hasProgress = S.teams.some(t=>t.score) || Object.keys(S.done).length;
+    const hasProgress = S.teams.some(t=>t.score) || Object.keys(S.done).length || Object.keys(S.seen).length || !!S.prevScreen || !!S.tour;
     const fresh=()=>{ const keep={charName:S.charName, settings:S.settings}; S=Object.assign(freshState(),keep); HIST=[]; go('setup'); };
     hasProgress? confirmBox('지금 점수와 진행 상황을 지우고 새 게임을 시작할까요?', fresh) : fresh();
   },
@@ -1032,16 +1036,16 @@ const ACT={
   timerReset(){ const sec = S.screen==='minigame'? Q.mini[S.mg.idx].sec : S.screen==='arena'? S.settings.t.final : S.settings.t[S.stage]; timerSet(sec); },
   reveal(){ timerStop(); S.cur.revealed=true; SFX.reveal(); render(); },
   mark(id){ const c=S.cur, m=c.marks[id]; c.marks[id]= m===undefined? true : m===true? false : undefined; SFX.click(); render(); },
-  applyQ(){ applyQuestion(); },
+  applyQ(){ if(!Object.values(S.cur.marks).some(v=>v!==undefined)) return toast('채점할 팀 카드를 먼저 눌러 주세요 (없으면 "반영 없이 닫기")'); applyQuestion(); },
   cancelQ(){ if(S.cur && S.cur.revealed && !S.used[S.stage].includes(S.cur.idx)) S.used[S.stage].push(S.cur.idx); S.cur=null; go('board'); },
   clearStage(){ const id=S.stage; confirmBox(`${stage(id).name} 클리어!\n코어 조각을 얻고 지도로 돌아갈까요?`, ()=>{ S.done[id]=true; SFX.fanfare(); confetti(); startDialog('outro_'+id,'map'); }); },
-  openMini(i){ i=+i; S.mg={idx:i,ranks:{},rec:{},sw:{running:false,t0:0,last:null}}; go('minigame'); timerSet(Q.mini[i].sec); },
+  openMini(i, force){ i=+i; if(!force && S.used.mini.includes(i)) return confirmBox('이미 한 미니게임이에요. 다시 열까요? (점수가 또 더해집니다)', ()=>ACT.openMini(i,true)); S.mg={idx:i,ranks:{},rec:{},sw:{running:false,t0:0,last:null}}; go('minigame'); timerSet(Q.mini[i].sec); },
   rank(v){ const [id,r]=v.split(':'); S.mg.ranks[id]= S.mg.ranks[id]===+r? undefined : +r; SFX.click(); render(); },
   swStart(){ S.mg.sw={running:true,t0:Date.now(),last:null}; SFX.click(); render(); },
   swStop(){ const sw=S.mg.sw; if(!sw.running) return; sw.last=(Date.now()-sw.t0)/1000; sw.running=false; SFX.reveal(); render(); },
   swSave(id){ S.mg.rec[id]=S.mg.sw.last; render(); },
   autoRank(kind){
-    const vals=S.teams.map(t=>{ const v=S.mg.rec[t.id]; if(v==null||v==='' || isNaN(v)) return null; return {id:t.id, v: kind==='sw'? Math.abs(v-10) : +v}; }).filter(Boolean);
+    const vals=S.teams.map(t=>{ const v=S.mg.rec[t.id]; if(v==null||v==='' || isNaN(v) || (kind==='ruler' && !(v>0))) return null; return {id:t.id, v: kind==='sw'? Math.abs(v-10) : +v}; }).filter(Boolean);
     if(!vals.length) return toast('기록이 없어요');
     vals.sort((a,b)=>a.v-b.v); S.mg.ranks={};
     vals.forEach((x,i)=>{ S.mg.ranks[x.id] = (i>0 && x.v===vals[i-1].v)? S.mg.ranks[vals[i-1].id] : i+1; });
@@ -1057,20 +1061,20 @@ const ACT={
   cancelMini(){ S.mg=null; go('board'); },
   startMatch(i){
     i=+i; const tr=S.tour, m=tr.matches[i]; tr.cur=i;
-    if(m.round===0){ m.hp={[m.a]:S.settings.hits,[m.b]:S.settings.hits}; newRound(m); }
+    if(m.round===0){ m.max=S.settings.hits; m.hp={[m.a]:S.settings.hits,[m.b]:S.settings.hits}; newRound(m); }
     go('arena'); timerSet(S.settings.t.final);
     banner(['준결승 1','준결승 2','결승전'][i]+' — FIGHT!', '#ffd447'); SFX.fanfare();
   },
   areveal(){ timerStop(); S.tour.matches[S.tour.cur].revealed=true; SFX.reveal(); render(); },
   amark(id){ const m=S.tour.matches[S.tour.cur]; const v=m.marks[id]; m.marks[id]= v===undefined? true : v===true? false : undefined; SFX.click(); render(); },
-  attack(){ doAttack(); },
+  attack(){ const m=S.tour.matches[S.tour.cur]; if(m.resolved||m.winner) return; if(m.marks[m.a]===undefined && m.marks[m.b]===undefined) return toast('두 팀을 눌러 ✔/✖ 채점을 먼저 해 주세요'); doAttack(); },
   nextRound(){ const m=S.tour.matches[S.tour.cur]; newRound(m); render(); },
   toSeeding(){ go('seeding',{stage:'final'}); },
   toEnding(){ startDialog('ending','ending'); setTimeout(()=>confetti(250),300); },
   replayEnding(){ startDialog('ending','ending'); },
   toTitle(){ S.prevScreen = S.screen; go('title'); },
   ability(id){ useAbility(id); },
-  undo(){ if(!HIST.length) return toast('되돌릴 것이 없어요'); S=JSON.parse(HIST.pop()); toast('↶ 되돌렸어요'); timerStop(); render(); },
+  undo(){ if(!HIST.length) return toast('되돌릴 것이 없어요'); const keep={settings:S.settings, charName:S.charName}; S=Object.assign(JSON.parse(HIST.pop()), keep); toast('↶ 되돌렸어요'); timerStop(); render(); },
   sound(){ S.settings.sound=!S.settings.sound; render(); },
   full(){ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(()=>{}); },
   settings(){ openSettings(); },
@@ -1093,7 +1097,7 @@ const SACT={
   shieldTog(id){ team(id).shield=!team(id).shield; save(); drawSettings(); },
   recharge(){ S.settings.recharge=!S.settings.recharge; save(); drawSettings(); },
   newClass(){ confirmBox('점수와 진행 상황을 지우고 새 반을 시작할까요?\n(문제와 그림은 그대로)', ()=>{ const keep={charName:S.charName, settings:S.settings}; S=Object.assign(freshState(), keep); HIST=[]; save(); closeSettings(); go('title'); }); },
-  resetTour(){ confirmBox('대진표를 초기화할까요? (스테이지 점수는 유지)', ()=>{ pushHist(); S.tour=null; save(); closeSettings(); if(S.screen==='arena'||S.screen==='seeding') go('map'); }); },
+  resetTour(){ confirmBox('대진표를 초기화할까요? (스테이지 점수는 유지)', ()=>{ pushHist(); S.tour=null; if(S.screen==='arena'||S.screen==='seeding'||S.screen==='ending') S.screen='map'; save(); closeSettings(); }); },
   exportQ(){ const blob=new Blob([JSON.stringify({type:'science-league-questions',v:1,QT},null,1)],{type:'application/json'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='사이언스리그_문제.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); },
   wipe(){ confirmBox('정말 전부 초기화할까요?\n문제·그림·점수가 모두 처음 상태가 됩니다.', ()=>{ localStorage.removeItem(KEY); localStorage.removeItem(KEYQ); localStorage.removeItem(KEYI); location.reload(); }); },
@@ -1133,13 +1137,15 @@ document.addEventListener('change',e=>{
     r.readAsText(f); }
 });
 document.addEventListener('keydown',e=>{
-  if(document.querySelector('.modal-bg')){ if(e.key==='Escape') { const b=document.querySelectorAll('.modal-bg'); const top=b[b.length-1]; if(top.querySelector('.modal')) closeSettings(); else top.remove(); } return; }
+  if(document.querySelector('.modal-bg')){ if(e.key==='Escape') { const b=document.querySelectorAll('.modal-bg'); const top=b[b.length-1]; if(top.querySelector('.modal')) closeSettings(); else top.remove(); }
+    else if((e.key==='Enter'||e.key===' ') && !e.target.matches('textarea,input,#cYes,#cNo,.modal button,.modal label')) e.preventDefault();
+    return; }
   if(e.target.matches('input,textarea')) return;
   if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='z'){ e.preventDefault(); ACT.undo(); return; }
   if(e.key==='f'||e.key==='F'){ ACT.full(); return; }
   if(e.key===' '){ if(document.getElementById('timer')){ e.preventDefault(); timerToggle(); } return; }
   if(e.key==='Enter'){
-    e.preventDefault();
+    e.preventDefault(); if(e.repeat) return;
     if(S.screen==='dialog') ACT.dlgNext();
     else if(S.screen==='question') S.cur.revealed? ACT.applyQ() : ACT.reveal();
     else if(S.screen==='arena'){ const m=S.tour.matches[S.tour.cur]; if(m.winner) return; !m.revealed? ACT.areveal() : !m.resolved? ACT.attack() : ACT.nextRound(); }
@@ -1152,7 +1158,8 @@ if(S.screen!=='title'){ S.prevScreen = S.screen; S.screen='title'; }
 ACT.continue = function(){
   let to=S.prevScreen||'map';
   if(to==='question' && !S.cur) to='board';
-  if(to==='minigame' && !S.mg) to='board';
+  if(to==='minigame' && !(S.mg && Q.mini[S.mg.idx])) to='board';
+  if(to==='question' && S.cur && !(Q[S.stage]||[])[S.cur.idx]) to='board';
   if((to==='board'||to==='question'||to==='minigame') && !S.stage) to='map';
   if((to==='arena') && !(S.tour && S.tour.cur!=null)) to = S.tour? 'seeding':'map';
   if(to==='seeding' && !S.tour) to='map';
