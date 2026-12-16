@@ -88,7 +88,7 @@
     CHAR_IDS.forEach(function (id) {
       var c = story.characters[id], own = owner(id);
       var pod = h('button.pod', { type: 'button', 'data-char': id, class: (d.view === id ? 'view ' : '') + (own >= 0 ? 'taken' : ''), style: '--c:' + c.color + ';--d:' + c.dark },
-        h('div.pod-glow'), ui.charImg(id),
+        h('div.pod-glow'), ui.charImg(id, '', d.view === id ? 'happy' : 'idle', 'pod:' + id),
         h('div.pod-name', c.name), h('div.pod-sci', c.science),
         own >= 0 ? h('div.pod-owner', d.teams[own].name) : null);
       pod.addEventListener('click', function () {
@@ -212,7 +212,10 @@
       case 's2': return '<circle r="96" fill="#3a1c78"/><path d="M-16,-70 h32 v44 l44,74 a10,10 0 0 1 -9,16 h-102 a10,10 0 0 1 -9,-16 l44,-74z" fill="#e9e4ff" opacity=".25" stroke="#d6ccff" stroke-width="6"/><path d="M-40,10 h80 l20,38 a10,10 0 0 1 -9,16 h-102 a10,10 0 0 1 -9,-16z" fill="#5eead4"/><circle cx="-10" cy="-10" r="8" fill="#5eead4"/><circle cx="12" cy="-34" r="6" fill="#f472b6"/>';
       case 's3': return '<circle r="96" fill="#0b2a78"/><path d="M-50,80 l10,-44 h80 l10,44z" fill="#1746b3"/><path d="M-36,36 l8,-44 h56 l8,44z" fill="#1e5ad8"/><path d="M-24,-8 l6,-40 h36 l6,40z" fill="#1746b3"/><path d="M-20,-48 l20,-40 l20,40z" fill="#ff8a1f"/><ellipse rx="92" ry="22" fill="none" stroke="#7cb4ff" stroke-width="5" stroke-dasharray="14 10"/>';
       case 's4': return '<circle r="96" fill="#5c2410"/><path d="M-84,60 L-20,-50 L16,-50 L84,60z" fill="#3a120c"/><path d="M-20,-50 L16,-50 L26,-30 L4,-38 L-8,-20 L-18,-36 L-34,-28z" fill="#ff7a1a"/><circle cx="0" cy="-66" r="20" fill="#ff7a1a" opacity=".5"/><path d="M-90,60 q90,-18 180,0 v40 h-180z" fill="#8f4a1c"/>';
-      default: return '<circle r="96" fill="#2a1670"/><polygon points="0,-74 44,-26 30,54 0,80 -34,50 -44,-22" fill="#67e8f9" stroke="#fff" stroke-width="5"/><polygon points="0,-74 44,-26 4,-12" fill="#fff" opacity=".7"/><polygon points="4,-12 44,-26 30,54 0,80" fill="#a855f7" opacity=".5"/>';
+      default:
+        var corePic = SL.art.get('core', 'cracked'); // 코어 그림이 있으면 지도의 아레나에도 그 그림을 쓴다
+        if (corePic) return '<circle r="96" fill="#2a1670"/><image href="' + SL.esc(corePic) + '" x="-80" y="-84" width="160" height="168" preserveAspectRatio="xMidYMid meet"/>';
+        return '<circle r="96" fill="#2a1670"/><polygon points="0,-74 44,-26 30,54 0,80 -34,50 -44,-22" fill="#67e8f9" stroke="#fff" stroke-width="5"/><polygon points="0,-74 44,-26 4,-12" fill="#fff" opacity=".7"/><polygon points="4,-12 44,-26 30,54 0,80" fill="#a855f7" opacity=".5"/>';
     }
   }
   SL.screens.map = function (root) {
@@ -224,7 +227,13 @@
       var a = pts[i - 1], b = pts[i], mx = (a.x + b.x) / 2;
       d += ' C' + mx + ',' + a.y + ' ' + mx + ',' + b.y + ' ' + b.x + ',' + b.y;
     }
-    var svgNodes = '', regions = '';
+    var svgNodes = '', regions = '', flows = '';
+    // 되살아난 세계에서 코어 아레나로 에너지 조각이 흘러간다(끝낸 스테이지마다 한 줄기)
+    var FLOW = { s1: '#4ade80', s2: '#c084fc', s3: '#60a5fa', s4: '#fb923c' }, fin = NODES[NODES.length - 1];
+    NODES.forEach(function (n, i) {
+      if (n.id === 'final' || !(S.done[n.id] || i < cur)) return;
+      flows += '<path class="map-flow" data-flow="' + n.id + '" d="M' + n.x + ',' + (n.y - 104) + ' Q' + ((n.x + fin.x) / 2) + ',' + (Math.min(n.y, fin.y) - 250 - (3 - i) * 26) + ' ' + (fin.x - 20) + ',' + (fin.y - 110) + '" stroke="' + FLOW[n.id] + '"/>';
+    });
     NODES.forEach(function (n, i) {
       var st = story.stages[n.id], state = S.done[n.id] ? 'done' : (i === cur ? 'cur' : (i < cur ? 'done' : 'locked'));
       regions += '<g class="region ' + state + '" transform="translate(' + n.x + ',' + n.y + ')">' + regionArt(n.id) + '</g>';
@@ -238,7 +247,7 @@
     });
     var map = h('div.map', {
       html: '<svg viewBox="0 0 1920 900" class="map-svg" xmlns="http://www.w3.org/2000/svg">' +
-        '<defs><clipPath id="node-clip"><circle r="98"/></clipPath></defs>' + mapBase() + regions +
+        '<defs><clipPath id="node-clip"><circle r="98"/></clipPath></defs>' + mapBase() + flows + regions +
         '<g transform="translate(' + START.x + ',' + START.y + ')"><ellipse cy="118" rx="190" ry="46" fill="#17124f" stroke="#fde047" stroke-width="5" stroke-dasharray="14 12"/><text y="46" text-anchor="middle" font-size="26" fill="#fde047" style="font-family:var(--fu);letter-spacing:6px">START</text></g>' +
         '<path d="' + d + '" fill="none" stroke="#0b0824" stroke-width="44" stroke-linecap="round"/>' +
         '<path id="map-path" d="' + d + '" fill="none" stroke="#3b3486" stroke-width="30" stroke-linecap="round"/>' +
@@ -296,6 +305,8 @@
       panel.classList.add('wait');
       var t0 = null, dur = 1700, lastStep = 0;
       tokens.classList.add('moving');
+      // 걷는 동안은 옆모습(진행 방향으로 몸을 돌린다), 도착하면 다시 앞을 본다
+      tokenEls.forEach(function (el) { SL.art.setPose(el, 'side', { dir: target >= startLen ? 'r' : 'l' }); });
       ui.later(function () {
         ui.frame(function (now) {
           if (t0 == null) t0 = now;
@@ -304,6 +315,7 @@
           if (now - lastStep > 220) { lastStep = now; SL.audio.sfx('step'); }
           if (k >= 1) {
             tokens.classList.remove('moving'); panel.classList.remove('wait');
+            tokenEls.forEach(function (el) { SL.art.setPose(el, 'idle'); });
             S.mapFrom = cur; SL.save();
             return false;
           }
@@ -333,7 +345,7 @@
       var cc = E.charOf(t), before = c.clear.before[t.id], after = c.clear.after[t.id], gained = t.score - (c.startScores[t.id] || 0);
       var move = before > after ? h('span.mv.up', '▲' + (before - after)) : before < after ? h('span.mv.down', '▼' + (after - before)) : h('span.mv.same', '–');
       rows.appendChild(h('div.cr-row', { style: '--c:' + cc.color + ';--d:' + cc.dark + ';animation-delay:' + (0.3 + i * 0.15) + 's' },
-        h('span.cr-rank', String(after)), h('div.cr-pic', ui.charImg(t.char)), h('b.cr-name', t.name), move,
+        h('span.cr-rank', String(after)), h('div.cr-pic', ui.charImg(t.char, '', after === 1 ? 'happy' : 'idle')), h('b.cr-name', t.name), move,
         h('span.cr-gain', gained === 0 ? '+0' : SL.signed(gained)), h('span.cr-score', h('i.gem'), String(t.score))));
     });
     var gifts = h('div.clear-gifts');
@@ -344,7 +356,7 @@
         gifts.appendChild(h('div.gift', h('span.g-ico', it.icon), h('div', h('b', E.team(g.tid).name + ' ← ' + it.name), h('p', it.desc))));
       });
     }
-    var hostBox = h('div.clear-host', ui.charImg(host),
+    var hostBox = h('div.clear-host', ui.charImg(host, '', 'cheer'),
       h('div.say', { style: '--c:' + story.characters[host].color }, h('b', story.characters[host].name), h('p', line ? line.text : '')));
     var next = ui.btn('지도로 ▶', 'gold huge', function () { SL.go(function () { E.toMap(); }); }, { 'data-act': 'to-map', 'data-primary': true });
     root.appendChild(h('div.clear',

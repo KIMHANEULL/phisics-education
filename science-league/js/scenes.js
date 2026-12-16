@@ -1,4 +1,5 @@
-/* 배경 장면: 지역별로 SVG 레이어를 직접 그린다 (이미지 파일 없음) */
+/* 배경 장면: 지역별로 SVG 레이어를 직접 그린다. 컷신·코어 장면은 여러 겹(하늘·먼 세계·코어·가까운 세계·전경)으로 쌓고
+ * 천천히 움직이는 카메라를 얹는다. data/assets.js 의 story 그림이 있으면 그 그림을 배경으로 쓴다. */
 (function () {
   var SL = window.SL;
   var SC = {};
@@ -19,8 +20,9 @@
   function svg(inner) {
     return '<svg class="scene" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">' + inner + '</svg>';
   }
-  /* 떠다니는 입자(HTML). kind 별 모양은 CSS 에서 */
+  /* 떠다니는 입자(HTML). kind 별 모양·움직임은 CSS 에서. 「연출 줄이기」가 켜져 있으면 만들지 않는다 */
   function motes(kind, n, seed) {
+    if (SL.art.low) return '';
     var r = rng(seed), out = '<div class="motes m-' + kind + '">';
     for (var i = 0; i < n; i++) {
       var size = 6 + r() * 16;
@@ -66,7 +68,7 @@
       '<g class="lay l1">' + far + '<rect y="720" width="1920" height="400" fill="#0d4a4a"/></g>' +
       '<g class="lay l2">' + mid + '<rect x="-100" y="880" width="2200" height="220" fill="#06302f"/></g>' +
       '<g class="lay l3">' + shrooms + front + '</g>'
-    ) + motes('firefly', 26, 5);
+    ) + motes('firefly', 18, 5) + motes('leaf', 9, 6);
   }
 
   /* 플라스크 군도 */
@@ -105,7 +107,7 @@
       '<g class="lay l1">' + isl2 + '</g>' +
       '<g class="lay l2">' + waves.slice(0) + '</g>' +
       '<g class="lay l3">' + isl + '</g>'
-    ) + motes('bubble', 28, 7);
+    ) + motes('bubble', 22, 7) + motes('drop', 6, 8);
   }
 
   /* 인과의 탑 */
@@ -138,7 +140,7 @@
       '<g class="lay l1">' + far + '</g>' + grid +
       '<g class="lay l2">' + arcs + '</g>' +
       '<g class="lay l3"><ellipse cx="' + tx + '" cy="910" rx="300" ry="40" fill="#000" opacity=".4"/>' + blocks + rings + '</g>'
-    ) + motes('pixel', 24, 9);
+    ) + motes('pixel', 14, 9) + motes('vec', 9, 10);
   }
 
   /* 판의 대지 */
@@ -169,71 +171,188 @@
       '<g class="lay l1"><path d="M-100,780 L200,520 L420,700 L640,470 L900,780z" fill="#5a1a10"/><path d="M1300,780 L1640,480 L1800,640 L2020,500 V780z" fill="#5a1a10"/>' + volcano + '</g>' +
       '<g class="lay l2">' + rocks + '</g>' +
       '<g class="lay l3">' + strata + '</g>'
-    ) + motes('ember', 30, 13);
+    ) + motes('ember', 20, 13) + motes('ash', 9, 14);
   }
 
-  /* 코어 아레나 (mode: full | crack | shatter | dark) */
-  function crystal(cx, cy, s, broken) {
-    var g = '<g transform="translate(' + cx + ',' + cy + ') scale(' + s + ')">';
-    g += '<polygon points="0,-200 120,-70 80,150 0,220 -90,140 -120,-60" fill="url(#co-cr)" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>' +
-      '<polygon points="0,-200 120,-70 10,-30" fill="#fff" opacity=".55"/><polygon points="0,-200 -120,-60 10,-30" fill="#a5f3fc" opacity=".5"/>' +
-      '<polygon points="10,-30 120,-70 80,150 0,220" fill="#c084fc" opacity=".35"/><polygon points="10,-30 -120,-60 -90,140 0,220" fill="#38bdf8" opacity=".3"/>';
-    if (broken) g += '<path d="M-10,-200 l30,90 l-50,60 l60,80 l-40,70 l20,120" fill="none" stroke="#12062e" stroke-width="10" stroke-linejoin="round"/><path d="M20,-110 l70,30 M-30,-50 l-70,40 M30,30 l60,50" stroke="#12062e" stroke-width="7"/>';
-    return g + '</g>';
+  /* ── 코어 장면 · 컷신 ──────────────────────────────────────────
+   * 네 세계(떠 있는 섬)가 코어를 둘러싸고, 에너지 줄기가 코어로 흐른다.
+   * 겹: 하늘 → (story 그림) → 빛줄기 → 먼 섬 → 줄기·고리·코어 → 가까운 섬 → 전경 → 입자 */
+  var WORLD = { // 섬의 자리(코어 장면 기준)와 색
+    lab:    { x: 330,  y: 270, s: 0.78, far: true,  flow: '#c084fc' },
+    tower:  { x: 1590, y: 270, s: 0.78, far: true,  flow: '#60a5fa' },
+    forest: { x: 250,  y: 600, s: 1,    far: false, flow: '#4ade80' },
+    earth:  { x: 1670, y: 600, s: 1,    far: false, flow: '#fb923c' }
+  };
+  var DIM = ['#120e33', '#1a1546', '#221c55', '#2b2468'];
+  /* 섬 하나. mode: lit(제 색) | dim(빛을 잃음) | ghost(어둠 속 윤곽) */
+  function island(kind, mode) {
+    var w = WORLD[kind], lit = mode === 'lit';
+    function c(col, tone) { return lit ? col : DIM[tone]; }
+    var top = '', glow = '';
+    if (kind === 'forest') {
+      [[-110, .9], [-40, 1.25], [40, 1.05], [112, .85]].forEach(function (t, i) {
+        top += '<g transform="translate(' + t[0] + ',-30) scale(' + t[1] + ')"><rect x="-6" y="-10" width="12" height="40" fill="' + c('#06302f', 0) + '"/><circle cy="-44" r="40" fill="' + c(i % 2 ? '#19a078' : '#128064', 2) + '"/>' +
+          '<circle cx="-22" cy="-24" r="26" fill="' + c('#0f6b55', 1) + '"/><circle cx="20" cy="-28" r="28" fill="' + c('#22c58f', 3) + '"/></g>';
+      });
+      if (lit) top += '<circle cx="-70" cy="-120" r="5" fill="#fde047"/><circle cx="20" cy="-150" r="4" fill="#fde047"/><circle cx="90" cy="-110" r="5" fill="#fde047"/>';
+      glow = '#5eead4';
+    } else if (kind === 'lab') {
+      [[-96, .95, '#5eead4'], [0, 1.3, '#f472b6'], [100, .9, '#a3e635']].forEach(function (f) {
+        top += '<g transform="translate(' + f[0] + ',-28) scale(' + f[1] + ')"><path d="M-22,4 l14,-24 h16 l14,24 a8,8 0 0 1 -7,12 h-30 a8,8 0 0 1 -7,-12z" fill="' + c(f[2], 3) + '"/>' +
+          '<path d="M-10,-74 h20 v28 l26,46 a9,9 0 0 1 -8,14 h-56 a9,9 0 0 1 -8,-14 l26,-46z" fill="' + c('#e9e4ff', 2) + '" fill-opacity="' + (lit ? '.16' : '.5') + '" stroke="' + c('#d6ccff', 3) + '" stroke-width="5"/>' +
+          '<rect x="-14" y="-82" width="28" height="10" rx="4" fill="' + c('#d6ccff', 3) + '"/></g>';
+      });
+      if (lit) top += '<circle cx="-96" cy="-128" r="7" fill="#a5f3fc" opacity=".8"/><circle cx="6" cy="-170" r="9" fill="#f5d0fe" opacity=".8"/><circle cx="22" cy="-196" r="5" fill="#f5d0fe" opacity=".7"/>';
+      glow = '#a78bfa';
+    } else if (kind === 'tower') {
+      top += '<path d="M-64,-18 l12,-58 h104 l12,58z" fill="' + c('#1746b3', 1) + '"/><path d="M-48,-76 l10,-56 h76 l10,56z" fill="' + c('#1e5ad8', 2) + '"/><path d="M-34,-132 l8,-50 h52 l8,50z" fill="' + c('#1746b3', 1) + '"/>' +
+        '<path d="M-30,-182 l30,-62 l30,62z" fill="' + c('#ff8a1f', 3) + '"/>' +
+        '<rect x="-8" y="-58" width="16" height="24" rx="8" fill="' + c('#ffd27a', 3) + '"/><rect x="-7" y="-116" width="14" height="22" rx="7" fill="' + c('#ffd27a', 3) + '"/><rect x="-6" y="-168" width="12" height="18" rx="6" fill="' + c('#ffd27a', 3) + '"/>' +
+        '<ellipse cy="-110" rx="150" ry="34" fill="none" stroke="' + c('#7cb4ff', 2) + '" stroke-width="4" stroke-dasharray="14 12" opacity="' + (lit ? '.8' : '.5') + '"/>';
+      glow = '#3b82f6';
+    } else {
+      top += '<path d="M-150,-14 L-40,-170 H30 L150,-14z" fill="' + c('#3a120c', 1) + '"/><path d="M-40,-170 H30 L50,-132 L14,-148 L-8,-112 L-28,-144 L-60,-128z" fill="' + c('#ff7a1a', 3) + '"/>' +
+        '<path d="M-6,-124 q14,46 -10,78 q-10,16 2,34" fill="none" stroke="' + c('#ffb020', 3) + '" stroke-width="9" stroke-linecap="round"/>';
+      if (lit) top += '<circle cx="-6" cy="-196" r="34" fill="#ff7a1a" opacity=".3"/>';
+      glow = '#ff7a1a';
+    }
+    var rock = '<path d="M-180,0 Q-150,-30 0,-34 Q150,-30 180,0 Q150,54 70,92 Q30,150 0,186 Q-34,130 -86,92 Q-150,50 -180,0Z" fill="' + c({ forest: '#06302f', lab: '#1d1150', tower: '#061a52', earth: '#2a0e08' }[kind], 0) + '"/>' +
+      '<ellipse cy="-8" rx="170" ry="30" fill="' + c({ forest: '#0c5a4b', lab: '#3a1c78', tower: '#0b2a78', earth: '#5c2410' }[kind], 1) + '"/>';
+    if (kind === 'earth') rock += '<path d="M-150,22 q150,26 300,0 M-112,52 q112,26 224,0" fill="none" stroke="' + c('#8f4a1c', 2) + '" stroke-width="7" stroke-linecap="round"/>';
+    return '<g class="bob" style="animation-delay:' + (-(w.x % 5)) + 's;animation-duration:' + (5 + (w.x % 3)) + 's"' + (mode === 'ghost' ? ' opacity=".4"' : '') + '><g transform="translate(' + w.x + ',' + w.y + ') scale(' + w.s + ')">' +
+      (lit ? '<ellipse cy="-70" rx="250" ry="170" fill="' + glow + '" opacity=".13"/>' : '') + rock + top + '</g></g>';
   }
-  function core(mode) {
-    var r = rng(53), rings = '', shards = '', beams = '';
-    var dim = mode === 'dark';
-    [220, 330, 450, 590].forEach(function (rad, i) {
-      rings += '<g class="' + (i % 2 ? 'spin rev' : 'spin') + '" style="transform-origin:960px 470px;animation-duration:' + (40 + i * 22) + 's">' +
-        '<circle cx="960" cy="470" r="' + rad + '" fill="none" stroke="' + ['#67e8f9', '#c084fc', '#f472b6', '#60a5fa'][i] + '" stroke-width="' + (6 - i) + '" stroke-dasharray="' + (40 + i * 30) + ' ' + (26 + i * 12) + '" opacity="' + (dim ? 0.12 : 0.5 - i * 0.07) + '"/></g>';
+  /* 섬에서 코어로 흐르는 에너지 줄기. mode: on | cut(끊겨서 섬 쪽에만 남음) */
+  function stream(kind, C, mode) {
+    var w = WORLD[kind], x0 = w.x + (w.x < 960 ? 120 : -120) * w.s, y0 = w.y - 40 * w.s;
+    var mx = (x0 + C[0]) / 2, my = Math.min(y0, C[1]) - 90 + (w.far ? 0 : 150);
+    if (mode === 'cut') { // 섬 쪽 1/4 만 남기고 끊는다
+      var tx = x0 + (mx - x0) * 0.5, ty = y0 + (my - y0) * 0.5;
+      return '<path d="M' + x0 + ',' + y0 + ' Q' + ((x0 + tx) / 2) + ',' + ((y0 + ty) / 2 - 10) + ' ' + tx + ',' + ty + '" fill="none" stroke="#3b3486" stroke-width="7" stroke-linecap="round" stroke-dasharray="4 30" opacity=".7"/>';
+    }
+    var d = 'M' + x0 + ',' + y0 + ' Q' + mx + ',' + my + ' ' + C[0] + ',' + C[1];
+    return '<path d="' + d + '" fill="none" stroke="' + w.flow + '" stroke-width="30" stroke-linecap="round" opacity=".10"/>' +
+      '<path class="flow" d="' + d + '" fill="none" stroke="' + w.flow + '" stroke-width="8" stroke-linecap="round" stroke-dasharray="4 34"/>';
+  }
+  function sky(kind) {
+    var g = {
+      night: ['#2f1a78', '#120a3a', '#04030d'], cold: ['#1a2046', '#0a0c22', '#030309'], dark: ['#0f0a2c', '#060414', '#04030d'],
+      dawn: ['#3a1f86', '#150c40', '#05030f'], lit: ['#5b34b8', '#1d1264', '#05030f'], arena: ['#2a1670', '#120a3a', '#04030d']
+    }[kind];
+    var extra = '';
+    if (kind === 'dawn' || kind === 'lit') extra = '<ellipse cx="960" cy="1010" rx="1500" ry="' + (kind === 'lit' ? 520 : 400) + '" fill="url(#sk-warm)"/>';
+    if (kind !== 'dark' && kind !== 'cold') extra += '<path d="M-100,250 Q480,110 960,240 T2020,190" stroke="#67e8f9" stroke-width="80" fill="none" opacity=".05"/><path d="M-100,360 Q520,210 1000,350 T2020,310" stroke="#f472b6" stroke-width="60" fill="none" opacity=".05"/>';
+    return '<defs><radialGradient id="sk-' + kind + '" cx=".5" cy=".38" r=".8"><stop offset="0" stop-color="' + g[0] + '"/><stop offset=".55" stop-color="' + g[1] + '"/><stop offset="1" stop-color="' + g[2] + '"/></radialGradient>' +
+      '<radialGradient id="sk-warm"><stop offset="0" stop-color="#ffb46b" stop-opacity=".75"/><stop offset=".45" stop-color="#e2569a" stop-opacity=".3"/><stop offset="1" stop-color="#e2569a" stop-opacity="0"/></radialGradient></defs>' +
+      '<rect x="-160" y="-90" width="2240" height="1260" fill="url(#sk-' + kind + ')"/>' + stars(6, kind === 'dark' ? 70 : 130, 1080, kind === 'cold' ? '#94a3b8' : '#c7d2fe') + extra;
+  }
+  function rings(C, dim, n) {
+    var out = '';
+    [220, 330, 450, 590].slice(0, n).forEach(function (rad, i) {
+      out += '<g class="' + (i % 2 ? 'spin rev' : 'spin') + '" style="transform-origin:' + C[0] + 'px ' + C[1] + 'px;animation-duration:' + (50 + i * 26) + 's">' +
+        '<circle cx="' + C[0] + '" cy="' + C[1] + '" r="' + rad + '" fill="none" stroke="' + ['#67e8f9', '#c084fc', '#f472b6', '#60a5fa'][i] + '" stroke-width="' + (6 - i) + '" stroke-dasharray="' + (40 + i * 30) + ' ' + (26 + i * 12) + '" opacity="' + (dim ? 0.12 : 0.46 - i * 0.07) + '"/></g>';
     });
-    for (var i = 0; i < 12; i++) {
-      var a = i * 30 * Math.PI / 180;
-      beams += '<polygon points="960,470 ' + (960 + Math.cos(a - 0.05) * 1400) + ',' + (470 + Math.sin(a - 0.05) * 1400) + ' ' + (960 + Math.cos(a + 0.05) * 1400) + ',' + (470 + Math.sin(a + 0.05) * 1400) + '" fill="#a5b4fc" opacity=".07"/>';
-    }
-    var n = mode === 'shatter' ? 26 : 12;
-    for (i = 0; i < n; i++) {
-      a = r() * Math.PI * 2;
-      var d = (mode === 'shatter' ? 160 : 300) + r() * 520, x = 960 + Math.cos(a) * d, y = 470 + Math.sin(a) * d * 0.7, s = 14 + r() * 30;
-      shards += '<polygon class="' + (mode === 'shatter' ? 'fly' : 'bob') + '" style="animation-delay:' + (-r() * 5).toFixed(1) + 's;--dx:' + (Math.cos(a) * 260).toFixed(0) + 'px;--dy:' + (Math.sin(a) * 200).toFixed(0) + 'px" points="' + x + ',' + (y - s) + ' ' + (x + s * 0.6) + ',' + y + ' ' + x + ',' + (y + s * 1.2) + ' ' + (x - s * 0.5) + ',' + (y + s * 0.1) + '" fill="' + ['#67e8f9', '#c084fc', '#f472b6', '#fff'][i % 4] + '" opacity="' + (dim ? 0.35 : 0.85) + '"/>';
-    }
-    var mid = '';
-    if (mode === 'full') mid = '<circle class="pulse" cx="960" cy="470" r="260" fill="url(#co-glow)"/>' + crystal(960, 470, 0.95);
-    else if (mode === 'crack') mid = '<circle cx="960" cy="470" r="200" fill="url(#co-glow)" opacity=".5"/>' + crystal(960, 470, 0.95, true);
-    else if (mode === 'shatter') mid = '<circle class="boom" cx="960" cy="470" r="300" fill="#fff"/>';
-    else if (mode === 'arena') mid = '<circle class="pulse" cx="960" cy="300" r="170" fill="url(#co-glow)"/>' + crystal(960, 300, 0.5, true) +
-      '<ellipse cx="960" cy="930" rx="900" ry="150" fill="#1b1147" stroke="#67e8f9" stroke-width="6" opacity=".9"/><ellipse cx="960" cy="930" rx="640" ry="100" fill="none" stroke="#c084fc" stroke-width="5" stroke-dasharray="40 24"/>';
-    return svg(
-      '<defs><radialGradient id="co-bg" cx=".5" cy=".43" r=".75"><stop offset="0" stop-color="' + (dim ? '#0c0826' : '#2a1670') + '"/><stop offset=".55" stop-color="' + (dim ? '#060414' : '#120a3a') + '"/><stop offset="1" stop-color="#04030d"/></radialGradient>' +
-      '<radialGradient id="co-glow"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".4" stop-color="#67e8f9" stop-opacity=".45"/><stop offset="1" stop-color="#67e8f9" stop-opacity="0"/></radialGradient>' +
-      '<linearGradient id="co-cr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecfeff"/><stop offset=".5" stop-color="#67e8f9"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs>' +
-      '<rect width="1920" height="1080" fill="url(#co-bg)"/>' + stars(6, dim ? 60 : 130, 1080, '#c7d2fe') +
-      (dim ? '' : '<g class="spin" style="transform-origin:960px 470px;animation-duration:120s">' + beams + '</g>') +
-      rings + mid + '<g>' + shards + '</g>'
-    ) + motes('spark', dim ? 10 : 22, 17);
+    return out;
   }
+  /* 흩어진 파편. fly: 가운데에서 터져 나감(코어가 깨지는 순간) · 아니면 그 자리에서 떠다님 */
+  function shards(C, n, fly, dim) {
+    var r = rng(53), out = '<div class="shards' + (fly ? ' fly' : '') + (dim ? ' dim' : '') + '" style="left:' + C[0] + 'px;top:' + C[1] + 'px">';
+    var pic = SL.art.get('core', 'shard');
+    for (var i = 0; i < n; i++) {
+      var a = r() * Math.PI * 2, d = 190 + r() * 560, s = 22 + r() * 40;
+      out += '<i class="shd' + (pic ? ' pic' : ' c' + (i % 4)) + '" style="--dx:' + (Math.cos(a) * d).toFixed(0) + 'px;--dy:' + (Math.sin(a) * d * 0.62).toFixed(0) + 'px;--r:' + (r() * 540 - 270).toFixed(0) + 'deg;width:' + s.toFixed(0) + 'px;height:' + (s * 1.5).toFixed(0) +
+        'px;--d1:' + (0.5 + r() * 0.12).toFixed(2) + 's;--d2:' + (-r() * 6).toFixed(1) + 's' + (pic ? ';background-image:url(&quot;' + SL.esc(pic) + '&quot;)' : '') + '"></i>';
+    }
+    return out + '</div>';
+  }
+  function layer(cls, inner) { return '<div class="cut-l ' + cls + '">' + inner + '</div>'; }
+  /* 컷 하나.
+   * o: {sky, isl: lit|dim|ghost|null, flow: on|cut|null, core: intact|cracked|lit|null, coreCls, rings, rays, cam, pic(story 키),
+   *     c:[x,y] 코어 자리, shards:{n,fly,dim}, floor(아레나 바닥), motes:[kind,n,seed], cls} */
+  function cut(o) {
+    var C = o.c || [960, 400], low = SL.art.low, pic = SL.art.story(o.pic);
+    var html = '<div class="cut cam-' + (o.cam || 'in') + (pic ? ' has-pic' : '') + (o.cls ? ' ' + o.cls : '') + '">';
+    html += layer('l-sky', svg(sky(o.sky || 'night')));
+    if (pic) html += layer('l-pic', '<i style="background-image:url(&quot;' + SL.esc(pic) + '&quot;)"></i>');
+    if (o.rays && !low) html += '<div class="cut-rays' + (o.rays === 'gold' ? ' gold' : '') + '" style="left:' + C[0] + 'px;top:' + C[1] + 'px"></div>';
+    var far = '', near = '', flows = '';
+    if (o.isl && !pic) Object.keys(WORLD).forEach(function (k) {
+      if (WORLD[k].far) far += island(k, o.isl); else near += island(k, o.isl);
+    });
+    if (o.flow && !pic) Object.keys(WORLD).forEach(function (k) { flows += stream(k, C, o.flow); });
+    if (o.beams && !pic) [['forest', 230], ['lab', 660], ['tower', 1260], ['earth', 1690]].forEach(function (b) { // 아레나: 네 세계의 빛이 바닥에서 코어로
+      var d = 'M' + b[1] + ',900 Q' + (b[1] + (960 - b[1]) * 0.25) + ',' + (C[1] + 160) + ' ' + C[0] + ',' + C[1];
+      flows += '<path d="' + d + '" fill="none" stroke="' + WORLD[b[0]].flow + '" stroke-width="34" stroke-linecap="round" opacity=".08"/>' +
+        '<path class="flow" d="' + d + '" fill="none" stroke="' + WORLD[b[0]].flow + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="4 34" opacity=".8"/>';
+    });
+    if (far) html += layer('l-far', svg(far));
+    var mid = (o.floor && !pic ? '<ellipse cx="960" cy="930" rx="900" ry="150" fill="#1b1147" stroke="#67e8f9" stroke-width="6" opacity=".9"/><ellipse cx="960" cy="930" rx="640" ry="100" fill="none" stroke="#c084fc" stroke-width="5" stroke-dasharray="40 24"/>' : '') +
+      flows + (o.rings && !pic ? rings(C, o.rings === 'dim', o.rings === 'dim' ? 3 : (o.rings === true ? 4 : o.rings)) : '');
+    html += layer('l-mid', (mid ? svg(mid) : '') +
+      (o.core && !(pic && !o.coreOnPic) ? '<div class="core-pos' + (o.coreCls ? ' ' + o.coreCls : '') + '" style="left:' + C[0] + 'px;top:' + C[1] + 'px">' + SL.art.core(o.core, o.coreCls || '') + '</div>' : ''));
+    if (near) html += layer('l-near', svg(near));
+    if (!pic && o.fore !== false) html += layer('l-fore', svg('<path d="M-160,1120 V770 Q-40,690 50,790 Q110,860 190,900 Q260,950 300,1120Z" fill="#04030d" opacity=".92"/><path d="M2080,1120 V790 Q1960,700 1870,800 Q1810,870 1730,910 Q1660,960 1620,1120Z" fill="#04030d" opacity=".92"/>'));
+    if (o.shards && !(low && !o.shards.fly)) html += shards(C, o.shards.n, o.shards.fly, o.shards.dim);
+    if (o.cls === 'shatter') html += '<i class="shat-wave" style="left:' + C[0] + 'px;top:' + C[1] + 'px"></i><i class="shat-flash" style="left:' + C[0] + 'px;top:' + C[1] + 'px"></i>';
+    html += '</div>';
+    if (o.motes) html += motes(o.motes[0], o.motes[1], o.motes[2]);
+    return html;
+  }
+
+  var CUTS = {
+    /* 프롤로그 */
+    pro1: { sky: 'night', isl: 'lit', core: 'intact', rings: 3, rays: true, cam: 'in', motes: ['spark', 18, 17] },
+    pro2: { sky: 'night', isl: 'lit', flow: 'on', core: 'intact', rings: 3, rays: true, cam: 'pan', motes: ['spark', 22, 19] },
+    pro3: { sky: 'cold', isl: 'dim', flow: 'cut', core: 'cracked', rings: 'dim', cam: 'out', motes: ['dust', 12, 21] },
+    pro4: { sky: 'cold', isl: 'dim', core: 'cracked', cls: 'shatter', cam: 'hit', shards: { n: 24, fly: true } },
+    pro5: { sky: 'dark', isl: 'ghost', rings: 'dim', cam: 'drift', shards: { n: 24, dim: true }, motes: ['spark', 10, 17] },
+    pro6: { sky: 'dawn', isl: 'lit', rings: 'dim', rays: 'gold', cam: 'rise', c: [960, 1010], shards: { n: 14, dim: true }, motes: ['spark', 20, 23], cls: 'heroes' },
+    /* 타이틀 · 지도 · FINAL · 엔딩 */
+    hub: { sky: 'night', isl: 'lit', flow: 'on', core: 'cracked', coreCls: 'small', rings: 2, rays: true, cam: 'still', c: [960, 470], motes: ['spark', 20, 17], cls: 'hub', fore: false },
+    map: { sky: 'dark', rings: 'dim', cam: 'still', c: [960, 470], motes: ['spark', 10, 17], fore: false },
+    arena: { sky: 'arena', pic: 'final', beams: true, core: 'cracked', coreCls: 'small', rings: 2, rays: true, cam: 'still', c: [960, 290], floor: true, motes: ['spark', 16, 17], cls: 'arena', fore: false },
+    mend: { sky: 'night', pic: 'final', isl: 'lit', flow: 'on', core: 'cracked', rings: 3, rays: true, cam: 'in', motes: ['spark', 22, 29] },
+    lit: { sky: 'lit', pic: 'ending', isl: 'lit', flow: 'on', core: 'lit', rings: 3, rays: 'gold', cam: 'rise', c: [960, 360], motes: ['spark', 26, 31], cls: 'lit' }
+  };
+  Object.keys(CUTS).forEach(function (k) { if (/^pro\d$/.test(k)) CUTS[k].pic = k; });
 
   var MAKERS = {
     forest: forest, lab: lab, tower: tower, earth: earth,
-    core: function () { return core('full'); },
-    arena: function () { return core('arena'); },
-    crack: function () { return core('crack'); },
-    shatter: function () { return core('shatter'); },
-    dark: function () { return core('dark'); },
-    heroes: function () { return core('full'); }
+    hub: function () { return cut(CUTS.hub); },
+    arena: function () { return cut(CUTS.arena); },
+    mend: function () { return cut(CUTS.mend); },
+    lit: function () { return cut(CUTS.lit); },
+    /* story.js 의 scene 이름(배경 키 bg 가 없을 때의 기본 대응) */
+    core: function () { return cut(CUTS.pro1); },
+    crack: function () { return cut(CUTS.pro3); },
+    shatter: function () { return cut(CUTS.pro4); },
+    dark: function () { return cut(CUTS.map); },
+    heroes: function () { return cut(CUTS.pro6); }
   };
-  SC.html = function (theme) { return (MAKERS[theme] || MAKERS.core)(); };
+  /* theme: 장면 이름, bg: 컷 키(story.js 대사 줄의 bg — pro1~pro6) */
+  SC.html = function (theme, bg) {
+    if (bg && CUTS[bg]) return cut(CUTS[bg]);
+    return (MAKERS[theme] || MAKERS.core)();
+  };
 
-  /* 배경 바꾸기(같은 장면이면 그대로 둔다 — 애니메이션이 끊기지 않게) */
-  var current = null;
-  SC.set = function (theme) {
-    if (theme === current) return;
-    current = theme;
-    var bg = document.getElementById('bg');
-    bg.className = 'bg-' + theme;
-    bg.innerHTML = SC.html(theme);
+  /* 배경 바꾸기(같은 장면이면 그대로 둔다 — 애니메이션이 끊기지 않게). 바뀔 때는 앞 장면 위로 새 장면이 떠오른다 */
+  var current = null, curArgs = null;
+  SC.set = function (theme, bg, force) {
+    var key = theme + '|' + (bg || '');
+    if (key === current && !force) return;
+    var bgEl = document.getElementById('bg'), first = current === null, hard = !!force || first || SL.art.low || bg === 'pro4';
+    current = key; curArgs = [theme, bg];
+    bgEl.className = 'bg-' + theme;
+    var old = [].slice.call(bgEl.children);
+    var el = document.createElement('div');
+    el.className = 'bgl' + (hard ? '' : ' in');
+    el.innerHTML = SC.html(theme, bg);
+    bgEl.appendChild(el);
+    if (hard) old.forEach(function (o) { o.remove(); });
+    else setTimeout(function () { old.forEach(function (o) { o.remove(); }); el.classList.remove('in'); }, 720);
   };
+  /* 그림이 새로 읽혔거나 「연출 줄이기」가 바뀌었을 때: 지금 장면을 다시 만든다 */
+  SC.refresh = function () { if (curArgs) SC.set(curArgs[0], curArgs[1], true); };
 
   /* 진행자 아르케: 빛나는 결정 조각 아바타 (이미지 없음) */
   SC.arche = function () {

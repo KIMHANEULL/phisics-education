@@ -1,0 +1,284 @@
+/* SCIENCE LEAGUE – 연출(움직임·컷신·세계별 모티프). game.css 뒤에 읽는다.
+ * 원칙: 움직임은 transform·opacity 만 쓴다(느린 전자칠판 PC 에서도 끊기지 않게).
+ *       캐릭터 그림의 색·모양은 건드리지 않는다 — 위치·크기·기울임·그림자·투명도만.
+ *       #stage.lowfx(교사 메뉴 「연출 줄이기」)에서는 입자·화면 흔들림·3D 기울임·카메라 이동을 끈다. */
+
+/* ════════ 1. 캐릭터 리그 (js/art.js 가 만든다) ════════
+ * .rig > .rig-sh(바닥 그림자) + .rig-tilt(3D 로 몸을 살짝 틂) > .rig-move(상황별 동작) > .rig-body(숨쉬기·포즈 전환) > img.char */
+.rig { position: relative; display: block; width: 100%; height: 100%; pointer-events: none; }
+.rig-tilt, .rig-move, .rig-body { position: absolute; inset: 0; display: block; transform-origin: 50% 100%; }
+.rig img.char { position: absolute; inset: 0; object-position: 50% 100%; } /* 발이 바닥에 닿게 아래로 붙인다 */
+.rig img.char.in { animation: rigIn .2s ease-out both; }
+.rig img.char.out { animation: rigOut .2s ease-in both; }
+@keyframes rigIn { from { opacity: 0; } }
+@keyframes rigOut { to { opacity: 0; } }
+/* 바깥 그림자는 그림 자체에 준다(움직이는 부모에 필터를 걸면 매 프레임 다시 그려야 한다) */
+.actor .rig img.char, .host .rig img.char, .clear-host .rig img.char { filter: drop-shadow(0 14px 10px rgba(0, 0, 0, .45)); }
+.tc .rig img.char { filter: drop-shadow(0 18px 14px rgba(0, 0, 0, .5)); }
+.pod .rig img.char, .du-pic .rig img.char, .pd-pic .rig img.char { filter: drop-shadow(0 12px 8px rgba(0, 0, 0, .45)); }
+.token .rig img.char { filter: drop-shadow(0 8px 6px rgba(0, 0, 0, .5)); }
+.plate .pimg .rig img.char { filter: drop-shadow(0 6px 0 rgba(0, 0, 0, .28)); }
+.cutin-char img.char { filter: drop-shadow(0 16px 0 rgba(0, 0, 0, .3)); }
+.ch-pic .rig img.char { filter: drop-shadow(0 0 60px #fff) drop-shadow(0 20px 16px rgba(0, 0, 0, .5)); }
+.pd.p1 .pd-pic .rig img.char { filter: drop-shadow(0 0 40px #fde047) drop-shadow(0 12px 8px rgba(0, 0, 0, .5)); }
+
+/* 숨쉬기: 아주 작은 세로 늘어남(가슴이 부푸는 느낌). scale 속성을 써서 다른 동작(transform)과 겹쳐도 된다 */
+.rig-body { animation: breathe 3.8s ease-in-out var(--ph, 0s) infinite; }
+@keyframes breathe { 0%, 100% { scale: 1 1; } 50% { scale: .992 1.022; } }
+/* 포즈가 바뀌는 순간의 짧은 스쿼시 */
+.rig-body.swap { animation: breathe 3.8s ease-in-out var(--ph, 0s) infinite, swapSq .24s ease-out; }
+@keyframes swapSq { 0% { transform: scale(1, 1); } 40% { transform: scale(1.07, .9); } 100% { transform: scale(1, 1); } }
+
+/* 바닥 그림자: 서 있는 큰 캐릭터에만 */
+.rig-sh { position: absolute; left: 14%; right: 14%; bottom: -3.5%; height: 9%; border-radius: 50%; background: radial-gradient(ellipse, rgba(0, 0, 0, .5), rgba(0, 0, 0, 0) 68%); display: none; }
+.actor .rig-sh, .tc .rig-sh, .host .rig-sh, .du-pic .rig-sh, .pd-pic .rig-sh, .clear-host .rig-sh, .ch-pic .rig-sh, .pod .rig-sh { display: block; }
+
+/* 몸을 살짝 트는 3D 기울임(±9° — 한 장짜리 그림이라 더 돌리면 납작한 것이 드러난다) */
+.actor .rig, .tc .rig, .host .rig, .du-pic .rig, .pd-pic .rig, .clear-host .rig, .ch-pic .rig, .pod .rig { perspective: 900px; }
+.actor.on .rig-tilt, .tc .rig-tilt, .host .rig-tilt, .du-pic .rig-tilt, .pd-pic .rig-tilt, .clear-host .rig-tilt, .ch-pic .rig-tilt, .pod.view .rig-tilt
+  { animation: tilt 6.4s ease-in-out var(--ph, 0s) infinite alternate; }
+@keyframes tilt { from { transform: rotateY(-9deg); } to { transform: rotateY(9deg); } }
+
+/* ── 상황별 동작(.rig-move) ── data-pose 가 바뀌면 등장 동작(한 번) 뒤에 반복 동작으로 이어진다. .quiet 는 등장 동작 없이 */
+/* idle: 무게가 실린 느린 까딱임 */
+.rig[data-pose="idle"] .rig-move { animation: idleSway 4.6s ease-in-out var(--ph, 0s) infinite alternate; }
+@keyframes idleSway { from { transform: rotate(-.7deg); } to { transform: rotate(.7deg) translateY(-.6%); } }
+/* 타이틀·팀 고르기·단상처럼 보여 주는 자리: 스쿼시·스트레치가 있는 통통 뛰기 */
+.tc .rig[data-pose="idle"] .rig-move, .pod .rig[data-pose="idle"] .rig-move, .pd-pic .rig[data-pose="idle"] .rig-move, .token .rig[data-pose="idle"] .rig-move, .du-pic .rig[data-pose="idle"] .rig-move
+  { animation: hopW 1.9s cubic-bezier(.4, 0, .4, 1) var(--ph, 0s) infinite; }
+.tc .rig[data-pose="idle"] .rig-sh, .pod .rig[data-pose="idle"] .rig-sh, .pd-pic .rig[data-pose="idle"] .rig-sh, .du-pic .rig[data-pose="idle"] .rig-sh
+  { animation: shHop 1.9s cubic-bezier(.4, 0, .4, 1) var(--ph, 0s) infinite; }
+@keyframes hopW { 0%, 100% { transform: translateY(0) scale(1.025, .975); } 16% { transform: translateY(0) scale(1.04, .955); } 46% { transform: translateY(-4.4%) scale(.985, 1.025); } 56% { transform: translateY(-4.6%) scale(.99, 1.015); } 86% { transform: translateY(0) scale(1.035, .96); } }
+@keyframes shHop { 0%, 16%, 86%, 100% { transform: scale(1); opacity: 1; } 46%, 56% { transform: scale(.78); opacity: .55; } }
+/* talk: 말하는 리듬 */
+.rig[data-pose="talk"] .rig-move { animation: talkBob .34s ease-in-out infinite alternate; }
+@keyframes talkBob { from { transform: translateY(0) rotate(-1.1deg) scale(1.01, .99); } to { transform: translateY(-2.2%) rotate(1.1deg) scale(.992, 1.012); } }
+/* happy: 움츠렸다가 뛰어오르고(등장) 작은 깡총거림(반복) */
+.rig[data-pose="happy"] .rig-move { animation: happyIn .78s cubic-bezier(.3, 0, .3, 1), happyLoop 1.05s .78s ease-in-out infinite; }
+.rig[data-pose="happy"] .rig-sh { animation: shJump .78s cubic-bezier(.3, 0, .3, 1), shLoop 1.05s .78s ease-in-out infinite; }
+.rig.quiet[data-pose="happy"] .rig-move { animation: happyLoop 1.05s ease-in-out infinite; }
+.rig.quiet[data-pose="happy"] .rig-sh { animation: shLoop 1.05s ease-in-out infinite; }
+@keyframes happyIn { 0% { transform: translateY(0) scale(1, 1); } 18% { transform: translateY(0) scale(1.1, .86); } 48% { transform: translateY(-15%) scale(.94, 1.09); } 62% { transform: translateY(-15.5%) scale(.97, 1.04); } 84% { transform: translateY(0) scale(1.09, .88); } 100% { transform: translateY(0) scale(1, 1); } }
+@keyframes happyLoop { 0%, 100% { transform: translateY(0) scale(1.03, .96); } 50% { transform: translateY(-4.5%) scale(.985, 1.02); } }
+@keyframes shJump { 0%, 18%, 84%, 100% { transform: scale(1); opacity: 1; } 48%, 62% { transform: scale(.55); opacity: .35; } }
+@keyframes shLoop { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.8); opacity: .6; } }
+/* cheer: 크게, 계속 뛴다(좌우로 살짝 기울며) */
+.rig[data-pose="cheer"] .rig-move { animation: cheer 1.24s cubic-bezier(.35, 0, .35, 1) infinite; }
+.rig[data-pose="cheer"] .rig-sh { animation: shCheer 1.24s cubic-bezier(.35, 0, .35, 1) infinite; }
+@keyframes cheer { 0%, 100% { transform: translateY(0) scale(1.07, .9) rotate(0); } 24% { transform: translateY(-10%) scale(.95, 1.07) rotate(-3deg); } 50% { transform: translateY(0) scale(1.07, .9) rotate(0); } 74% { transform: translateY(-10%) scale(.95, 1.07) rotate(3deg); } }
+@keyframes shCheer { 0%, 50%, 100% { transform: scale(1); opacity: 1; } 24%, 74% { transform: scale(.62); opacity: .4; } }
+/* sad: 털썩 내려앉으며 고개를 숙인다(앞으로 기울고 납작해짐), 느리게 흔들린다 */
+.rig[data-pose="sad"] .rig-move { animation: sadIn .5s ease-out, sadLoop 3.2s .5s ease-in-out infinite alternate; }
+.rig.quiet[data-pose="sad"] .rig-move { animation: sadLoop 3.2s ease-in-out infinite alternate; }
+@keyframes sadIn { 0% { transform: translateY(0) scale(1, 1) rotate(0) skewX(0); } 45% { transform: translateY(0) scale(1.07, .88) rotate(3deg) skewX(-3deg); } 100% { transform: translateY(0) scale(1.02, .94) rotate(5deg) skewX(-4deg); } }
+@keyframes sadLoop { from { transform: scale(1.02, .94) rotate(5deg) skewX(-4deg); } to { transform: scale(1.025, .93) rotate(6.5deg) skewX(-5deg); } }
+/* think: 고개를 갸웃거리듯 좌우로 천천히 */
+.rig[data-pose="think"] .rig-move { animation: think 3.4s ease-in-out infinite alternate; }
+@keyframes think { from { transform: rotate(-3.4deg) translateX(-1.4%); } to { transform: rotate(3.4deg) translateX(1.4%); } }
+/* surprised: 움찔 솟았다가(등장) 몸을 젖힌 채 가늘게 떤다 */
+.rig[data-pose="surprised"] .rig-move { animation: surIn .46s cubic-bezier(.2, 1.4, .4, 1), surLoop .9s .46s ease-in-out infinite alternate; }
+.rig.quiet[data-pose="surprised"] .rig-move { animation: surLoop .9s ease-in-out infinite alternate; }
+@keyframes surIn { 0% { transform: translateY(0) scale(1, 1); } 30% { transform: translateY(-9%) scale(.9, 1.14) rotate(-3deg); } 100% { transform: translateY(-1%) scale(.985, 1.03) rotate(-2deg); } }
+@keyframes surLoop { from { transform: translateY(-1%) scale(.985, 1.03) rotate(-2deg); } to { transform: translateY(-1.6%) scale(.98, 1.036) rotate(-2.6deg); } }
+/* side: 휙 돌아선 뒤(가로로 접혔다 펴짐) 걷는다. 옆모습 그림은 오른쪽을 본다 — 왼쪽으로 갈 때는 뒤집는다 */
+.rig[data-pose="side"] .rig-move { animation: turn .3s ease-in-out, walk .26s .3s ease-in-out infinite alternate; }
+.rig[data-pose="side"] .rig-tilt { transform: rotateY(12deg); }
+.rig[data-pose="side"][data-dir="l"] .rig-tilt { transform: rotateY(-12deg); }
+.rig.has-art[data-pose="side"][data-dir="l"] .rig-tilt { transform: scaleX(-1); }
+.rig.has-art[data-pose="side"] .rig-tilt { transform: none; }
+.token .rig { perspective: 500px; }
+@keyframes turn { 0% { transform: scaleX(1); } 50% { transform: scaleX(.12); } 100% { transform: scaleX(1); } }
+@keyframes walk { from { transform: translateY(0) rotate(-4deg) scale(1.03, .96); } to { transform: translateY(-17%) rotate(4deg) scale(.98, 1.03); } }
+/* back: 휙 돌아서서(가로로 접혔다 펴짐) 코어를 올려다본다 — 몸을 조금 젖히고 가만히 */
+.rig[data-pose="back"] .rig-move { animation: turnBack .44s ease-in-out, backLoop 4.2s .44s ease-in-out infinite alternate; }
+.rig.quiet[data-pose="back"] .rig-move { animation: backLoop 4.2s ease-in-out infinite alternate; }
+@keyframes turnBack { 0% { transform: scaleX(1); } 50% { transform: scaleX(.1) translateY(-2%); } 100% { transform: scaleX(1) scale(.97) rotate(-1deg); } }
+@keyframes backLoop { from { transform: scale(.97) rotate(-1.4deg); } to { transform: scale(.975) rotate(1.4deg) translateY(-.8%); } }
+
+/* 대화 장면: 등장(아래에서 떠오름) */
+.dlg .actor { animation: actIn .5s cubic-bezier(.2, 1.2, .4, 1) both; }
+.dlg .actor.pos1 { animation-delay: .06s; } .dlg .actor.pos2 { animation-delay: .12s; } .dlg .actor.pos3 { animation-delay: .18s; } .dlg .actor.pos4 { animation-delay: .24s; }
+.dlg .actor[data-id="arche"].on { animation: actIn .5s cubic-bezier(.2, 1.2, .4, 1) both, talk .55s ease-in-out infinite alternate; }
+@keyframes actIn { from { opacity: 0; translate: 0 70px; } }
+/* 엔딩: 네 캐릭터가 코어 쪽을 보고 선다(조금 멀리, 작게). 말하는 캐릭터만 앞으로 */
+.dlg.end .actor { transform: scale(.56); }
+.dlg.end .actor.on { transform: scale(1); }
+.dlg.end .actors { bottom: 310px; }
+
+/* ════════ 2. 코어(보석) ════════ */
+.core-pos { position: absolute; width: 340px; height: 500px; margin: -250px 0 0 -170px; pointer-events: none; }
+.core-pos.small { width: 176px; height: 260px; margin: -130px 0 0 -88px; }
+.corefx { position: absolute; inset: 0; }
+.core-glow { position: absolute; left: 50%; top: 50%; width: 560px; height: 560px; margin: -280px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, .9), rgba(103, 232, 249, .45) 38%, rgba(103, 232, 249, 0) 70%); animation: corePulse 2.8s ease-in-out infinite; }
+.core-pos.small .core-glow { width: 340px; height: 340px; margin: -170px; }
+@keyframes corePulse { 0%, 100% { opacity: .5; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.07); } }
+.core-ring { display: none; position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px; border-radius: 50%; border: 6px solid rgba(255, 240, 180, .9); }
+.core-float { position: absolute; inset: 0; animation: coreFloat 4.8s ease-in-out infinite alternate; } /* 떠 있는 상하 운동 */
+@keyframes coreFloat { from { transform: translateY(-2.4%); } to { transform: translateY(2.8%); } }
+.core-body { position: absolute; inset: 0; transform-origin: 50% 58%; animation: coreBreath 3.6s ease-in-out infinite; } /* 숨쉬기 */
+@keyframes coreBreath { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.022, 1.035); } }
+.core-svg, .core-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.core-rotset { position: absolute; inset: 0; }
+.core-rotset .core-img { opacity: 0; transition: opacity .18s linear; }
+.core-rotset .core-img.on { opacity: 1; }
+/* 기본 결정: 면이 번갈아 빛나 천천히 도는 것처럼 보인다 */
+.cx-f1 { animation: facet 5.2s ease-in-out infinite; } .cx-f2 { animation: facet 5.2s -1.3s ease-in-out infinite; } .cx-f3 { animation: facet 5.2s -2.6s ease-in-out infinite; } .cx-f4 { animation: facet 5.2s -3.9s ease-in-out infinite; }
+@keyframes facet { 0%, 100% { opacity: .2; } 50% { opacity: .75; } }
+/* 금 간 코어: 빛이 약하고 불안정하게 깜박인다 */
+.st-cracked .core-glow { animation: coreFlicker 3.4s linear infinite; }
+@keyframes coreFlicker { 0%, 100% { opacity: .42; transform: scale(.9); } 22% { opacity: .5; } 27% { opacity: .2; } 31% { opacity: .46; } 58% { opacity: .55; transform: scale(.96); } 63% { opacity: .24; } 66% { opacity: .5; } }
+.st-cracked .cx-seam { animation: seam 3.4s linear infinite; }
+@keyframes seam { 0%, 100% { opacity: .15; } 27% { opacity: .9; } 31% { opacity: .2; } 63% { opacity: .85; } 66% { opacity: .2; } }
+/* 다시 불이 붙은 코어: 따뜻하고 크게 맥동, 빛의 고리가 퍼진다 */
+.st-lit .core-glow { width: 760px; height: 760px; margin: -380px; background: radial-gradient(circle, rgba(255, 255, 255, .95), rgba(255, 226, 140, .6) 30%, rgba(103, 232, 249, .28) 52%, rgba(103, 232, 249, 0) 70%); animation-duration: 2.2s; }
+.st-lit .core-ring { display: block; animation: ringOut 2.8s ease-out infinite; }
+@keyframes ringOut { from { transform: scale(.5); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
+.cx-flame { animation: flame 1.5s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+@keyframes flame { from { opacity: .65; transform: scale(.92); } to { opacity: 1; transform: scale(1.08); } }
+
+/* ════════ 3. 컷신(여러 겹 + 카메라) ════════ */
+.bgl { position: absolute; inset: 0; }
+.bgl.in { animation: bglIn .7s ease-out both; } /* 장면 전환: 앞 장면 위로 떠오른다 */
+@keyframes bglIn { from { opacity: 0; } }
+.cut { position: absolute; inset: 0; transform-origin: 50% 38%; }
+.cut-l { position: absolute; inset: 0; }
+.cut-l.l-pic i { position: absolute; inset: -4%; background: center / cover no-repeat; }
+/* 패럴랙스: 멀수록 조금, 가까울수록 많이 */
+.l-sky { --amp: 8px; animation: par 31s ease-in-out infinite alternate; }
+.l-pic { --amp: 14px; animation: par 27s ease-in-out infinite alternate; }
+.l-far { --amp: 18px; animation: par 23s ease-in-out infinite alternate; }
+.l-near { --amp: 36px; animation: par 19s ease-in-out infinite alternate; }
+.l-fore { --amp: 60px; animation: par 15s ease-in-out infinite alternate; }
+@keyframes par { from { translate: calc(var(--amp) * -1) 0; } to { translate: var(--amp) 0; } }
+/* 카메라(Ken Burns): 장면마다 다른 움직임. 항상 1 배보다 크게 잡아 가장자리가 드러나지 않는다 */
+.cam-in { animation: camIn 22s ease-out both; }
+@keyframes camIn { from { transform: scale(1.03); } to { transform: scale(1.16); } }
+.cam-pan { animation: camPan 22s ease-in-out both; }
+@keyframes camPan { from { transform: scale(1.16) translate(-1.6%, .6%); } to { transform: scale(1.1) translate(1.6%, -.8%); } }
+.cam-out { animation: camOut 18s ease-out both; }
+@keyframes camOut { from { transform: scale(1.18); } to { transform: scale(1.04); } }
+.cam-out::after { content: ''; position: absolute; inset: -12%; background: #03030a; opacity: 0; animation: veil 9s 1s ease-in forwards; pointer-events: none; }
+@keyframes veil { to { opacity: .34; } }
+.cam-drift { animation: camDrift 20s ease-in-out infinite alternate; }
+@keyframes camDrift { from { transform: scale(1.07) translateY(1.2%); } to { transform: scale(1.07) translateY(-1.2%); } }
+.cam-rise { animation: camRise 16s cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes camRise { from { transform: scale(1.14) translateY(3.4%); } to { transform: scale(1.04) translateY(0); } }
+/* 코어가 깨지는 순간: 0.5초 정지(코어만 가늘게 떤다) → 확 당겼다가 천천히 물러난다 */
+.cam-hit { animation: camHit 2.6s linear both; }
+@keyframes camHit { 0% { transform: scale(1.1); } 19% { transform: scale(1.115); animation-timing-function: cubic-bezier(.1, .9, .2, 1); } 26% { transform: scale(1.24); animation-timing-function: ease-out; } 100% { transform: scale(1.05); } }
+.cut.shatter .core-pos { animation: hitStop .5s linear, gone .01s .5s forwards; }
+@keyframes hitStop { 0% { transform: translate(0, 0) scale(1); } 15% { transform: translate(-3px, 2px) scale(1.01); } 30% { transform: translate(3px, -2px) scale(1.02); } 45% { transform: translate(-4px, -2px) scale(1.03); } 60% { transform: translate(4px, 3px) scale(1.04); } 75% { transform: translate(-5px, 2px) scale(1.05); } 90% { transform: translate(5px, -3px) scale(1.06); } 100% { transform: translate(0, 0) scale(1.07); } }
+@keyframes gone { to { opacity: 0; } }
+.cut.shatter .core-glow { animation: coreSwell .5s ease-in forwards; }
+@keyframes coreSwell { from { opacity: .4; transform: scale(.9); } to { opacity: 1; transform: scale(1.5); } }
+.cut.shatter .cx-seam { animation: none; opacity: 1; }
+.shat-wave { position: absolute; width: 220px; height: 220px; margin: -110px; border-radius: 50%; border: 12px solid #fff; opacity: 0; animation: shatWave 1.1s .5s ease-out forwards; pointer-events: none; }
+@keyframes shatWave { from { transform: scale(.2); opacity: .95; } to { transform: scale(9); opacity: 0; } }
+.shat-flash { position: absolute; width: 700px; height: 700px; margin: -350px; border-radius: 50%; background: radial-gradient(circle, #fff 20%, rgba(165, 243, 252, .7) 45%, rgba(165, 243, 252, 0) 70%); opacity: 0; animation: shatFlash 1s .5s ease-out forwards; pointer-events: none; }
+@keyframes shatFlash { from { transform: scale(.3); opacity: 1; } to { transform: scale(3.4); opacity: 0; } }
+/* 파편 */
+.shards { position: absolute; width: 0; height: 0; pointer-events: none; }
+.shd { position: absolute; left: 0; top: 0; margin: -30px 0 0 -16px; clip-path: polygon(50% 0, 100% 36%, 74% 100%, 22% 90%, 0 34%); transform: translate(var(--dx), var(--dy)) rotate(var(--r)); animation: shdDrift 7s var(--d2, 0s) ease-in-out infinite alternate; }
+.shd.c0 { background: linear-gradient(135deg, #fff, #67e8f9 60%, #a855f7); } .shd.c1 { background: linear-gradient(135deg, #f5d0fe, #c084fc); } .shd.c2 { background: linear-gradient(135deg, #fff, #f472b6); } .shd.c3 { background: linear-gradient(135deg, #fff, #cffafe); }
+.shd.pic { clip-path: none; background: center / contain no-repeat; }
+.shards.dim .shd { opacity: .34; }
+.shards.fly .shd { opacity: 0; animation: shdFly 1.6s var(--d1, .5s) cubic-bezier(.08, .7, .2, 1) forwards, shdDrift 7s var(--d2, 0s) ease-in-out infinite alternate; }
+@keyframes shdFly { 0% { transform: translate(0, 0) rotate(0deg) scale(.3); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(1); opacity: .9; } }
+@keyframes shdDrift { from { translate: 0 -9px; } to { translate: 0 11px; } }
+/* 빛줄기 */
+.cut-rays { position: absolute; width: 2800px; height: 2800px; margin: -1400px; border-radius: 50%; background: repeating-conic-gradient(rgba(165, 180, 252, .11) 0 6deg, transparent 6deg 30deg);
+  mask-image: radial-gradient(circle, #000 10%, transparent 58%); -webkit-mask-image: radial-gradient(circle, #000 10%, transparent 58%); animation: spin 150s linear infinite; pointer-events: none; }
+.cut-rays.gold { background: repeating-conic-gradient(rgba(255, 226, 140, .17) 0 7deg, transparent 7deg 24deg); animation-duration: 110s; }
+/* 에너지 줄기(점선이 코어 쪽으로 흐른다) */
+.flow { animation: dash 1.1s linear infinite; }
+.map-flow { fill: none; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 4 34; opacity: .75; animation: dash 1.3s linear infinite; }
+/* 타이틀·아레나: 화면 글자를 가리지 않게 뒤로 물린다 */
+.cut.hub .l-far, .cut.hub .l-near { opacity: .9; }
+.cut.arena .l-mid { opacity: .95; }
+
+/* ════════ 4. 세계별 입자 ════════ */
+.motes.m-leaf i { border-radius: 0 100% 0 100%; background: linear-gradient(135deg, #bbf7d0, #22c55e); animation-name: leafFall; max-width: 20px; max-height: 20px; opacity: 0; }
+@keyframes leafFall { 0% { transform: translate(0, -80px) rotate(0deg); opacity: 0; } 12% { opacity: .9; } 88% { opacity: .9; } 100% { transform: translate(-150px, 320px) rotate(320deg); opacity: 0; } }
+.motes.m-drop i { border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: linear-gradient(#f5d0fe, #f472b6); animation-name: dropFall; max-width: 14px; max-height: 20px; opacity: 0; }
+@keyframes dropFall { 0% { transform: translate(0, -60px) scale(.6); opacity: 0; } 15% { opacity: .85; } 80% { opacity: .85; } 100% { transform: translate(0, 300px) scale(1); opacity: 0; } }
+.motes.m-vec i { width: 44px !important; height: 18px !important; border-radius: 0; background: #ffb155; clip-path: polygon(0 38%, 64% 38%, 64% 6%, 100% 50%, 64% 94%, 64% 62%, 0 62%); animation-name: vecFly; opacity: 0; }
+@keyframes vecFly { 0% { transform: translate(-90px, 45px) rotate(-26.6deg); opacity: 0; } 15% { opacity: .8; } 85% { opacity: .8; } 100% { transform: translate(250px, -125px) rotate(-26.6deg); opacity: 0; } }
+.motes.m-ash i { border-radius: 30%; background: #c9a184; animation-name: ashFall; max-width: 9px; max-height: 9px; opacity: 0; }
+@keyframes ashFall { 0% { transform: translate(0, -80px) rotate(0deg); opacity: 0; } 15% { opacity: .65; } 85% { opacity: .65; } 100% { transform: translate(70px, 280px) rotate(200deg); opacity: 0; } }
+.motes.m-dust i { background: #94a3b8; max-width: 7px; max-height: 7px; opacity: .5; animation-name: dustSink; }
+@keyframes dustSink { 0% { transform: translate(0, -40px); opacity: 0; } 20% { opacity: .5; } 80% { opacity: .5; } 100% { transform: translate(-20px, 160px); opacity: 0; } }
+
+/* ════════ 5. 세계별 모티프 (#stage[data-world]) ════════
+ * 숨의 숲 = 유기적 곡선·잎·포자 / 플라스크 군도 = 유리·액체·기포 / 인과의 탑 = 격자·벡터·궤적 / 판의 대지 = 지층·용암빛·암석 */
+#stage { --w1: #7c74e8; --w2: #ffc21a; --wd: #17124f; }
+#stage[data-world="forest"] { --w1: #34d399; --w2: #fde047; --wd: #06302f; }
+#stage[data-world="lab"] { --w1: #a78bfa; --w2: #5eead4; --wd: #1d1150; }
+#stage[data-world="tower"] { --w1: #60a5fa; --w2: #ff8a1f; --wd: #061a52; }
+#stage[data-world="earth"] { --w1: #fb923c; --w2: #facc15; --wd: #2a0e08; }
+.qboard, .mcard { isolation: isolate; }
+.qboard:not(.danger):not(.treasure) { box-shadow: 0 0 0 6px var(--w1), 0 14px 0 6px rgba(0, 0, 0, .45); }
+.mcard { box-shadow: 0 0 0 6px var(--w1), 0 0 44px color-mix(in srgb, var(--w1) 45%, transparent), 0 14px 0 6px rgba(0, 0, 0, .4); }
+.mc-no { color: var(--w2); }
+.mc-rules li::marker { color: var(--w2); }
+.tb-stage { border-color: var(--w1); } .tb-stage small { color: var(--w2); }
+.stage-banner { border-left-color: var(--w1); } .stage-banner small { color: var(--w2); }
+/* 문제판·미션 카드 모서리 장식(글자 뒤, 모서리에만) */
+.qboard::before, .qboard::after, .mcard::before { content: ''; position: absolute; z-index: -1; width: 190px; height: 190px; background: no-repeat center / contain; opacity: .5; pointer-events: none; }
+.qboard::before, .mcard::before { right: 4px; top: 4px; }
+.qboard::after { left: 4px; bottom: 4px; transform: rotate(180deg); opacity: .34; }
+.qboard::before, .qboard::after, .mcard::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 240'%3E%3Cpolygon points='170,20 212,84 190,170 144,158 126,82' fill='rgba(103,232,249,.25)' stroke='%2367e8f9' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M170,20 L150,96 L190,170 M150,96 L126,82 M150,96 L212,84' fill='none' stroke='%23fff' stroke-width='3' opacity='.7'/%3E%3Cpolygon points='70,60 92,92 80,134 54,128 46,90' fill='rgba(192,132,252,.25)' stroke='%23c084fc' stroke-width='4' stroke-linejoin='round'/%3E%3Cpolygon points='100,170 114,190 106,216 90,212 84,188' fill='rgba(244,114,182,.25)' stroke='%23f472b6' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+#stage[data-world="forest"] .qboard::before, #stage[data-world="forest"] .qboard::after, #stage[data-world="forest"] .mcard::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 240'%3E%3Cpath d='M8,232 C30,150 92,122 122,62 C138,30 172,14 232,8' fill='none' stroke='%2334d399' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M72,152 q-42,-8 -46,-48 q40,4 46,48z' fill='%2334d399'/%3E%3Cpath d='M122,62 q-8,-42 26,-58 q10,40 -26,58z' fill='%2322c58f'/%3E%3Cpath d='M150,40 q38,8 42,44 q-38,-4 -42,-44z' fill='%2334d399'/%3E%3Cpath d='M44,196 q30,-6 46,18 q-32,8 -46,-18z' fill='%2322c58f'/%3E%3Ccircle cx='196' cy='44' r='7' fill='%23fde047'/%3E%3Ccircle cx='214' cy='74' r='4' fill='%23fde047'/%3E%3Ccircle cx='100' cy='108' r='5' fill='%23fde047'/%3E%3Ccircle cx='30' cy='150' r='4' fill='%23fde047'/%3E%3C/svg%3E"); }
+#stage[data-world="lab"] .qboard::before, #stage[data-world="lab"] .qboard::after, #stage[data-world="lab"] .mcard::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 240'%3E%3Cg fill='rgba(94,234,212,.16)' stroke='%235eead4' stroke-width='5'%3E%3Ccircle cx='170' cy='70' r='38'/%3E%3Ccircle cx='98' cy='44' r='20'/%3E%3Ccircle cx='116' cy='116' r='24'/%3E%3Ccircle cx='196' cy='142' r='14'/%3E%3Ccircle cx='52' cy='86' r='12'/%3E%3Ccircle cx='150' cy='180' r='9'/%3E%3C/g%3E%3Cg fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' opacity='.8'%3E%3Cpath d='M150,52 a26,26 0 0 1 22,-12'/%3E%3Cpath d='M104,104 a16,16 0 0 1 14,-8'/%3E%3Cpath d='M88,36 a12,12 0 0 1 10,-6'/%3E%3C/g%3E%3Ccircle cx='206' cy='24' r='6' fill='%23f472b6'/%3E%3Ccircle cx='30' cy='40' r='5' fill='%23c4b5fd'/%3E%3C/svg%3E"); }
+#stage[data-world="tower"] .qboard::before, #stage[data-world="tower"] .qboard::after, #stage[data-world="tower"] .mcard::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 240'%3E%3Cpath d='M24,216 V28 M24,216 H212' fill='none' stroke='%2360a5fa' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M24,14 l-10,20 h20z M226,216 l-20,-10 v20z' fill='%2360a5fa'/%3E%3Cpath d='M24,170 h10 M24,124 h10 M24,78 h10 M70,216 v-10 M116,216 v-10 M162,216 v-10' stroke='%2360a5fa' stroke-width='4'/%3E%3Cpath d='M24,216 Q112,-60 200,216' fill='none' stroke='%23ff8a1f' stroke-width='6' stroke-linecap='round' stroke-dasharray='3 14'/%3E%3Cpath d='M70,120 L132,76' stroke='%23fff' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M142,69 l-24,2 l12,17z' fill='%23fff'/%3E%3Ccircle cx='70' cy='120' r='9' fill='%23ff8a1f'/%3E%3C/svg%3E"); }
+#stage[data-world="earth"] .qboard::before, #stage[data-world="earth"] .qboard::after, #stage[data-world="earth"] .mcard::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 240'%3E%3Cpath d='M0,150 q60,-26 120,0 t120,0' fill='none' stroke='%23fb923c' stroke-width='10' stroke-linecap='round'/%3E%3Cpath d='M0,182 q60,-26 120,0 t120,0' fill='none' stroke='%23c2410c' stroke-width='10' stroke-linecap='round'/%3E%3Cpath d='M0,214 q60,-26 120,0 t120,0' fill='none' stroke='%238f4a1c' stroke-width='10' stroke-linecap='round'/%3E%3Cpath d='M178,74 a28,28 0 1 1 -9,-20 a18,18 0 1 0 6,13 a9,9 0 1 1 -3,-6' fill='none' stroke='%23facc15' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M40,96 l22,-34 l30,10 l8,30 l-34,12z' fill='%238f4a1c' stroke='%23fb923c' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M96,40 l14,-18 l18,10 l-6,20z' fill='%235c2410' stroke='%23fb923c' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+#stage[data-world="tower"] .qboard::after { transform: none; } /* 좌표축은 왼쪽 아래가 원점 */
+#stage[data-world="earth"] .qboard::after { transform: scaleX(-1); bottom: 0; }
+/* 판의 모양·바탕 무늬 */
+#stage[data-world="forest"] .qboard { border-radius: 66px 38px 72px 34px / 40px 66px 36px 70px; background: radial-gradient(ellipse at 100% 0, rgba(52, 211, 153, .16), transparent 46%), linear-gradient(rgba(12, 44, 56, .97), rgba(6, 22, 34, .98)); }
+#stage[data-world="forest"] .mcard { border-radius: 80px 44px 86px 40px / 46px 80px 42px 84px; background: radial-gradient(ellipse at 100% 0, rgba(52, 211, 153, .18), transparent 50%), linear-gradient(rgba(12, 48, 58, .96), rgba(6, 22, 34, .97)); }
+#stage[data-world="lab"] .qboard { border-radius: 30px 30px 76px 76px; background: linear-gradient(104deg, rgba(255, 255, 255, .11) 0 5%, transparent 5.4% 8%, rgba(255, 255, 255, .06) 8.3% 10%, transparent 10.4%), linear-gradient(transparent 82%, rgba(94, 234, 212, .15)), linear-gradient(rgba(38, 24, 96, .97), rgba(16, 9, 50, .98)); }
+#stage[data-world="lab"] .mcard { border-radius: 34px 34px 90px 90px; background: linear-gradient(104deg, rgba(255, 255, 255, .11) 0 4%, transparent 4.4% 7%, rgba(255, 255, 255, .06) 7.3% 9%, transparent 9.4%), linear-gradient(transparent 80%, rgba(94, 234, 212, .18)), linear-gradient(rgba(40, 26, 100, .96), rgba(16, 9, 50, .97)); }
+#stage[data-world="tower"] .qboard, #stage[data-world="tower"] .mcard { border-radius: 12px; background: repeating-linear-gradient(0deg, rgba(96, 165, 250, .075) 0 2px, transparent 2px 48px), repeating-linear-gradient(90deg, rgba(96, 165, 250, .075) 0 2px, transparent 2px 48px), linear-gradient(rgba(14, 28, 92, .97), rgba(6, 12, 46, .98)); }
+#stage[data-world="earth"] .qboard { border-radius: 20px 50px 16px 42px; background: linear-gradient(to top, rgba(143, 74, 28, .5) 0 10px, rgba(92, 36, 16, .46) 10px 22px, rgba(60, 22, 10, .4) 22px 34px, transparent 34px), linear-gradient(rgba(52, 22, 30, .97), rgba(24, 9, 16, .98)); }
+#stage[data-world="earth"] .mcard { border-radius: 24px 60px 20px 50px; background: linear-gradient(to top, rgba(143, 74, 28, .5) 0 14px, rgba(92, 36, 16, .46) 14px 30px, rgba(60, 22, 10, .4) 30px 46px, transparent 46px), linear-gradient(rgba(56, 24, 30, .96), rgba(24, 9, 16, .97)); }
+/* 미션 카드 큰 문양 */
+.mcard::after { content: ''; position: absolute; z-index: -1; right: 50px; bottom: 34px; width: 330px; height: 330px; background: no-repeat center / contain; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Cpolygon points='150,20 240,118 210,250 150,286 84,244 60,124' fill='rgba(103,232,249,.22)' stroke='%2367e8f9' stroke-width='8' stroke-linejoin='round'/%3E%3Cpath d='M150,20 L158,140 L150,286 M158,140 L240,118 M158,140 L60,124' fill='none' stroke='%23fff' stroke-width='5' opacity='.7'/%3E%3Cpath d='M142,20 l24,70 l-40,44 l46,60 l-30,52 l14,40' fill='none' stroke='%230b0824' stroke-width='9' stroke-linejoin='round'/%3E%3C/svg%3E"); opacity: .2; pointer-events: none; }
+#stage[data-world="forest"] .mcard::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Cpath d='M150,280 C150,200 150,140 150,40' fill='none' stroke='%2334d399' stroke-width='10' stroke-linecap='round'/%3E%3Cpath d='M150,60 C60,70 30,150 40,236 C120,236 170,170 150,60z' fill='%2322c58f'/%3E%3Cpath d='M150,60 C240,70 270,150 260,236 C180,236 130,170 150,60z' fill='%2334d399'/%3E%3Cpath d='M150,96 L84,196 M150,130 L70,160 M150,96 L216,196 M150,130 L230,160' fill='none' stroke='%2306302f' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='40' cy='60' r='10' fill='%23fde047'/%3E%3Ccircle cx='252' cy='50' r='7' fill='%23fde047'/%3E%3Ccircle cx='270' cy='96' r='5' fill='%23fde047'/%3E%3Ccircle cx='24' cy='110' r='6' fill='%23fde047'/%3E%3C/svg%3E"); animation: embSway 5s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+#stage[data-world="lab"] .mcard::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Cpath d='M118,30 h64 v80 l76,132 a22,22 0 0 1 -19,34 h-178 a22,22 0 0 1 -19,-34 l76,-132z' fill='rgba(233,228,255,.14)' stroke='%23d6ccff' stroke-width='10' stroke-linejoin='round'/%3E%3Cpath d='M96,176 h108 l52,90 a8,8 0 0 1 -8,10 h-196 a8,8 0 0 1 -8,-10z' fill='%235eead4'/%3E%3Crect x='106' y='14' width='88' height='22' rx='10' fill='%23d6ccff'/%3E%3Ccircle cx='130' cy='226' r='14' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='176' cy='206' r='9' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='150' cy='140' r='11' fill='%235eead4'/%3E%3Ccircle cx='166' cy='98' r='8' fill='%23f472b6'/%3E%3Ccircle cx='142' cy='62' r='6' fill='%235eead4'/%3E%3C/svg%3E"); animation: embBob 4s ease-in-out infinite alternate; }
+#stage[data-world="tower"] .mcard::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Cpath d='M36,270 V30 M36,270 H276' fill='none' stroke='%2360a5fa' stroke-width='8' stroke-linecap='round'/%3E%3Cpath d='M36,12 l-14,28 h28z M294,270 l-28,-14 v28z' fill='%2360a5fa'/%3E%3Cg stroke='%2360a5fa' stroke-width='3' opacity='.5'%3E%3Cpath d='M36,210 H276 M36,150 H276 M36,90 H276 M96,270 V30 M156,270 V30 M216,270 V30'/%3E%3C/g%3E%3Cpath d='M36,270 Q150,-90 264,270' fill='none' stroke='%23ff8a1f' stroke-width='9' stroke-linecap='round' stroke-dasharray='4 20'/%3E%3Cpath d='M96,138 L176,96' stroke='%23fff' stroke-width='9' stroke-linecap='round'/%3E%3Cpath d='M192,88 l-34,2 l16,26z' fill='%23fff'/%3E%3Ccircle cx='96' cy='138' r='15' fill='%23ff8a1f'/%3E%3C/svg%3E"); }
+#stage[data-world="earth"] .mcard::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Cpath d='M40,170 L122,50 H170 L260,170z' fill='%233a120c'/%3E%3Cpath d='M122,50 H170 L186,80 L158,68 L142,96 L128,70 L104,84z' fill='%23ff7a1a'/%3E%3Cpath d='M144,92 q12,34 -8,60' fill='none' stroke='%23ffb020' stroke-width='9' stroke-linecap='round'/%3E%3Cpath d='M10,176 q70,-22 140,0 t140,0 v30 h-280z' fill='%23b4622d'/%3E%3Cpath d='M10,206 q70,-22 140,0 t140,0 v30 h-280z' fill='%238f4a1c'/%3E%3Cpath d='M10,236 q70,-22 140,0 t140,0 v44 h-280z' fill='%235c2410'/%3E%3Cpath d='M214,236 a14,14 0 1 1 -5,-10 a9,9 0 1 0 3,7' fill='none' stroke='%23f2c38a' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='146' cy='24' r='14' fill='%23ff7a1a' opacity='.6'/%3E%3C/svg%3E"); }
+@keyframes embSway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+@keyframes embBob { from { transform: translateY(-8px); } to { transform: translateY(8px); } }
+/* 전환 와이프 무늬 */
+#stage[data-world="forest"] #wipe i { background: radial-gradient(circle at 30% 20%, rgba(52, 211, 153, .5) 0 9%, transparent 10%), radial-gradient(circle at 70% 60%, rgba(253, 224, 71, .5) 0 4%, transparent 5%), linear-gradient(#128064, #06302f); border-right-color: #34d399; border-radius: 0 0 50% 50% / 0 0 90px 90px; }
+#stage[data-world="forest"] #wipe i:nth-child(even) { background: radial-gradient(circle at 60% 80%, rgba(52, 211, 153, .5) 0 9%, transparent 10%), linear-gradient(#06302f, #0f6b55); border-radius: 50% 50% 0 0 / 90px 90px 0 0; }
+#stage[data-world="lab"] #wipe i, #stage[data-world="lab"] #wipe i:nth-child(even) { transform-origin: bottom; border-right-color: #5eead4; border-radius: 60px 60px 0 0;
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, .5) 0 3%, transparent 4%), radial-gradient(circle at 65% 55%, rgba(255, 255, 255, .4) 0 5%, transparent 6%), radial-gradient(circle at 40% 80%, rgba(255, 255, 255, .4) 0 2.5%, transparent 3.5%), linear-gradient(#5eead4, #7c3aed 30%, #1d1150); }
+#stage[data-world="tower"] #wipe i { border-right-color: #ff8a1f; background: repeating-linear-gradient(0deg, rgba(96, 165, 250, .3) 0 3px, transparent 3px 54px), repeating-linear-gradient(90deg, rgba(96, 165, 250, .3) 0 3px, transparent 3px 54px), linear-gradient(#0b2a78, #061a52); }
+#stage[data-world="tower"] #wipe i:nth-child(even) { background: repeating-linear-gradient(0deg, rgba(96, 165, 250, .3) 0 3px, transparent 3px 54px), repeating-linear-gradient(90deg, rgba(96, 165, 250, .3) 0 3px, transparent 3px 54px), linear-gradient(#061a52, #1746b3); }
+/* 판의 대지: 세로 막대 대신 지층이 좌우에서 밀려 들어온다 */
+#stage[data-world="earth"] #wipe { flex-direction: column; }
+#stage[data-world="earth"] #wipe i { transform: scaleX(0); transform-origin: left; border-right: 0; border-bottom: 5px solid #ff8a1f; }
+#stage[data-world="earth"] #wipe i:nth-child(even) { transform-origin: right; }
+#stage[data-world="earth"] #wipe i:nth-child(1) { background: #7a2e12; } #stage[data-world="earth"] #wipe i:nth-child(2) { background: #5c2410; } #stage[data-world="earth"] #wipe i:nth-child(3) { background: #8f4a1c; }
+#stage[data-world="earth"] #wipe i:nth-child(4) { background: #4a1c0c; } #stage[data-world="earth"] #wipe i:nth-child(5) { background: #2e1108; }
+#stage[data-world="earth"] #wipe.in i { animation-name: wipeInX; }
+#stage[data-world="earth"] #wipe.out i { animation-name: wipeOutX; transform: scaleX(1); }
+@keyframes wipeInX { to { transform: scaleX(1); } }
+@keyframes wipeOutX { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* 교사 메뉴: 켜진 스위치 */
+.tb[aria-pressed="true"] { background: #ffc21a; }
+
+/* ════════ 6. 연출 줄이기 ════════ */
+#stage.lowfx .rig-tilt { animation: none !important; transform: none !important; }
+#stage.lowfx .rig { perspective: none !important; }
+#stage.lowfx .cut, #stage.lowfx .cut-l, #stage.lowfx .lay, #stage.lowfx .bob, #stage.lowfx .spin, #stage.lowfx .tw, #stage.lowfx .flow, #stage.lowfx .map-flow, #stage.lowfx .wave,
+#stage.lowfx .cx-f1, #stage.lowfx .cx-f2, #stage.lowfx .cx-f3, #stage.lowfx .cx-f4, #stage.lowfx .mcard::after, #stage.lowfx .road-dash, #stage.lowfx .bgl.in { animation: none !important; }
+#stage.lowfx .cam-out::after { animation: none; opacity: .3; }
+#stage.lowfx .shat-wave, #stage.lowfx .cut-rays, #stage.lowfx .motes, #stage.lowfx .ch-rays { display: none !important; }
+#stage.lowfx .shake { animation: none !important; }
+#stage.lowfx .cut.shatter .core-pos { animation: gone .01s .1s forwards; }
+#stage.lowfx .shards.fly .shd { animation: shdFly .9s .1s ease-out forwards; }
+#stage.lowfx .shat-flash { animation-delay: .1s; }

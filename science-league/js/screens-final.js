@@ -80,7 +80,7 @@
     function side(i) {
       var t = teams[i], c = E.charOf(t);
       return h('div.du-side.s' + i, { style: '--c:' + c.color + ';--d:' + c.dark, 'data-side': i, class: r.phase === 'won' ? (r.won === i ? 'won' : 'lost') : '' },
-        h('div.du-pic', ui.charImg(t.char)), h('b.du-name', t.name), pips(m.wins[i], need),
+        h('div.du-pic', ui.charImg(t.char, '', r.phase === 'won' ? (r.won === i ? (m.winner != null ? 'cheer' : 'happy') : 'sad') : 'idle', 'duel:' + i)), h('b.du-name', t.name), pips(m.wins[i], need),
         r.phase !== 'won' ? ui.btn('이 팀 승리', 'ghost small du-win', function () { win(i, '교사 판정'); }, { 'data-act': 'du-win-' + i }) : null);
     }
     var matchId = f.cur, roundNo = r.no, kind = r.kind;
@@ -287,7 +287,7 @@
       stageEl.classList.add('on');
       stageEl.appendChild(h('div.ch-rays'));
       stageEl.appendChild(h('div.ch-label', '코어의 점화자'));
-      stageEl.appendChild(h('div.ch-pic', ui.charImg(champ.char)));
+      stageEl.appendChild(h('div.ch-pic', ui.charImg(champ.char, '', 'cheer')));
       stageEl.appendChild(h('div.ch-name', champ.name));
       stageEl.appendChild(h('div.ch-sub', c.name + ' · “' + c.tagline + '”'));
       stageEl.appendChild(ui.btn('엔딩 보기 ▶', 'gold huge ch-next', function () { if (SL.go(function () { E.toEnding(); })) fx.clear(); }, { 'data-act': 'to-ending', 'data-primary': true }));
@@ -307,7 +307,11 @@
     var S = SL.state, rk = rankingOf();
     if (!rk) return toBracket(root);
     var champ = E.team(rk[0]), end = story.endings[champ.char];
+    // 네 캐릭터가 다시 불이 붙은 코어를 바라보고 선다(뒷모습). 말하는 캐릭터만 돌아본다. 점화자가 가운데 쪽에 서도록 순서를 잡는다
+    var cast = Object.keys(story.characters).filter(function (id) { return id !== champ.char; });
+    cast.splice(1, 0, champ.char);
     SL.dialog(root, end.lines, {
+      cast: cast, rest: 'back', cls: 'end',
       start: S.dlg, title: 'ENDING — ' + end.title,
       onIndex: function (i) { S.dlg = i; SL.save(); },
       onDone: function () { SL.go(function () { E.toResults(); }, { queue: true }); }
@@ -324,7 +328,7 @@
     rank.forEach(function (tid, i) {
       var t = E.team(tid), c = E.charOf(t);
       podium.appendChild(h('div.pd.p' + (i + 1), { style: '--c:' + c.color + ';--d:' + c.dark + ';animation-delay:' + (0.2 + (rank.length - i) * 0.25) + 's', 'data-rank': i + 1 },
-        h('div.pd-pic', ui.charImg(t.char)),
+        h('div.pd-pic', ui.charImg(t.char, '', i === 0 ? 'cheer' : i === 1 ? 'happy' : 'idle')),
         h('div.pd-block', most > 0 && t.score === most ? h('div.pd-most', { 'data-most': '' }, '◆ 최다 조각상') : null,
           h('span.pd-rank', String(i + 1)), h('small', LABEL[i]), h('b', t.name),
           h('span.pd-score', h('em', '모은 조각'), h('i.gem'), String(t.score)))));

@@ -38,8 +38,8 @@
   /* 진행 중인 판 지키기: 미니게임·맞대결이 달리는 동안(시계가 가는 중, 공이 움직이는 중) 밖에서 온 다시 그리기
    * (교사 메뉴의 점수 ±, 관리 화면의 변경)가 그 판을 끊지 않게 한다. stillSame() 이 true 인 동안은 HUD·교사 메뉴만 새로 그린다. */
   var hold = null;
-  ui.hold = function (stillSame) { hold = stillSame; };
-  ui.release = function () { hold = null; };
+  ui.hold = function (stillSame) { hold = stillSame; SL.audio.duck(true); }; // 판이 달리는 동안은 배경음악을 살짝 낮춘다
+  ui.release = function () { hold = null; SL.audio.duck(false); };
   ui.halt = function () { cleanup(); }; // 이 창이 물러날 때: 타이머·애니메이션을 모두 멈춘다
   function cleanup() {
     hold = null;
@@ -53,20 +53,31 @@
   SL.screenName = function () { return SL.atTitle ? 'title' : SL.state.screen; };
   SL.themeOf = function () {
     var S = SL.state, name = SL.screenName();
-    if (name === 'title' || name === 'setup') return 'core';
+    if (name === 'title' || name === 'setup') return 'hub'; // 네 세계가 금 간 코어를 둘러싼 장면
     if (name === 'prologue') return null; // 대화가 장면을 정한다
     if (name === 'map') return 'dark';
     if (name === 'bracket' || name === 'match') return 'arena';
-    if (name === 'reveal' || name === 'ending' || name === 'results') return 'core';
+    if (name === 'reveal') return 'mend';
+    if (name === 'ending' || name === 'results') return 'lit';
     var sid = S.cur ? S.cur.stageId : E.stageId();
     if (sid === 'final') return 'arena';
     return window.SL_STORY.stages[sid].theme;
   };
+  /* 장면별 배경음악 */
   SL.bgmOf = function () {
+    var name = SL.screenName();
+    if (name === 'title' || name === 'setup') return 'title';
+    if (name === 'prologue' || name === 'reveal') return 'core';
+    if (name === 'map') return 'map';
+    if (name === 'ending' || name === 'results') return 'ending';
+    var th = SL.themeOf();
+    if (th === 'arena') return 'final';
+    return th || 'core';
+  };
+  /* 지금 화면이 속한 세계(문제판 테두리·전환 무늬·미션 카드 문양을 그 세계의 모티프로 맞춘다) */
+  SL.worldOf = function () {
     var name = SL.screenName(), th = SL.themeOf();
-    if (name === 'bracket' || name === 'match') return 'final';
-    if (th === 'arena' || th === 'dark' || !th) return 'core';
-    return th;
+    return (name === 'intro' || name === 'mission' || name === 'clear') && /^(forest|lab|tower|earth)$/.test(th) ? th : 'core';
   };
   function sideRender(name) {
     try { if (HUD_SCREENS[name]) hud.render(); }
@@ -83,10 +94,12 @@
       if (keep) { sideRender(SL.screenName()); return; } // 달리는 판은 그대로 두고 점수판만 새로
     }
     cleanup();
+    SL.audio.duck(false);
     var name = SL.screenName(), root = $('screen');
     if (name !== 'mission' && name !== 'match') ui.closeZoom();
     root.innerHTML = ''; root.className = 'scr-' + name;
     $('stage').setAttribute('data-screen', name);
+    $('stage').setAttribute('data-world', SL.worldOf());
     var th = SL.themeOf();
     if (th) SL.scenes.set(th);
     SL.audio.bgm(SL.bgmOf());
@@ -220,10 +233,9 @@
     });
     return b;
   };
-  ui.charImg = function (charId, cls) {
-    var c = window.SL_STORY.characters[charId];
-    return h('img.char', { class: cls || '', src: c.img, alt: c.name, draggable: 'false' });
-  };
+  /* 캐릭터 그림(움직이는 리그). pose: idle·talk·happy·sad·think·surprised·cheer·side·back.
+   * key 를 주면 화면을 다시 그려도 같은 포즈일 때 등장 동작을 되풀이하지 않는다(js/art.js) */
+  ui.charImg = function (charId, cls, pose, key) { return SL.art.rig(charId, cls, pose, key); };
 
   /* ── 토스트 · 모달 ── */
   var toastTimer = null;
@@ -294,11 +306,13 @@
     setTimeout(function () { f.remove(); }, 700);
   };
   fx.shake = function () {
+    if (SL.art.low) return; // 연출 줄이기: 화면 흔들림 없음
     var s = $('screen');
     s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake');
     setTimeout(function () { s.classList.remove('shake'); }, 500);
   };
   fx.burst = function (x, y, colors, n) {
+    if (SL.art.low) return; // 연출 줄이기: 입자 없음
     var layer = $('fx');
     for (var i = 0; i < (n || 18); i++) {
       var a = Math.random() * Math.PI * 2, d = 80 + Math.random() * 220;
@@ -315,7 +329,7 @@
   fx.confetti = function (ms) {
     var layer = h('div.confetti');
     var cols = ['#fde047', '#67e8f9', '#f472b6', '#a3e635', '#c084fc', '#fff', '#fb923c'];
-    for (var i = 0; i < 130; i++) {
+    for (var i = 0; i < (SL.art.low ? 0 : 130); i++) {
       layer.appendChild(h('i', { style: 'left:' + (Math.random() * 100).toFixed(1) + '%;background:' + SL.pick(cols) + ';animation-duration:' + (2.4 + Math.random() * 2.6).toFixed(2) + 's;animation-delay:' + (-Math.random() * 4).toFixed(2) + 's;width:' + (10 + Math.random() * 14).toFixed(0) + 'px;height:' + (14 + Math.random() * 18).toFixed(0) + 'px' }));
     }
     $('fx').appendChild(layer);
@@ -327,7 +341,7 @@
     var c = E.charOf(team);
     var el = h('div.cutin', { style: '--c:' + c.color + ';--d:' + c.dark },
       h('div.cutin-band'),
-      ui.charImg(team.char, 'cutin-char'),
+      ui.charImg(team.char, 'cutin-char', 'cheer'),
       h('div.cutin-text', h('div.cutin-team', team.name), h('div.cutin-title', { html: title }), sub ? h('div.cutin-sub', sub) : null));
     $('fx').appendChild(el);
     setTimeout(function () { el.remove(); }, 1700);
@@ -336,7 +350,7 @@
 
   /* ── 팀 HUD ── */
   var shown = {};
-  hud.reset = function () { shown = {}; };
+  hud.reset = function () { shown = {}; SL.art.forget('hud:'); };
   hud.plate = function (tid) { return document.querySelector('#hud .plate[data-tid="' + tid + '"]'); };
   hud.render = function () {
     var S = SL.state, root = $('hud'), story = window.SL_STORY;
@@ -350,7 +364,9 @@
       if (qc && qc.phase === 'scored' && qc.deltas && qc.deltas[t.id]) mark = qc.deltas[t.id].mark;
       var plate = h('div.plate', { 'data-tid': t.id, class: mark ? 'm-' + mark : '', style: '--c:' + c.color + ';--d:' + c.dark + ';--a:' + c.accent });
       plate.appendChild(h('div.rank.r' + ranks[t.id], String(ranks[t.id])));
-      plate.appendChild(h('div.pimg', ui.charImg(t.char)));
+      // 표정: 정답 표시 = 기쁨, 오답 = 시무룩, 정답이 막 공개된 때 = 놀람
+      var pose = mark === 'o' ? 'happy' : mark === 'x' ? 'sad' : (qc && (qc.phase === 'reveal' || qc.phase === 'timeup') ? 'surprised' : 'idle');
+      plate.appendChild(h('div.pimg', ui.charImg(t.char, '', pose, 'hud:' + t.id)));
       var scoreEl = h('b', String(shown[t.id] != null ? shown[t.id] : t.score));
       plate.appendChild(h('div.pinfo', h('div.pname', t.name), h('div.pscore', h('i.gem'), scoreEl)));
       // 능력
@@ -413,6 +429,8 @@
     fx.floatText(p.x, p.y - 110, SL.signed(diff), diff > 0 ? 'plus' : 'minus');
     if (diff > 0) { SL.audio.sfx('coin'); fx.burst(p.x, p.y - 40, ['#fde047', '#fff', '#67e8f9'], 14); }
     plate.classList.add(diff > 0 ? 'gain' : 'lose');
+    var rig = plate.querySelector('.rig'); // 점수를 얻으면 기뻐하고, 잃으면 시무룩해졌다가 제 표정으로 돌아온다
+    if (rig) SL.art.setPose(rig, diff > 0 ? 'happy' : 'sad', { ms: 1700, then: rig.getAttribute('data-pose') });
     (function step(now) {
       if (counting[tid] !== token || !el.isConnected) return;
       var k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
@@ -477,11 +495,13 @@
   }
 
   /* ── 대화창(컷신) ──
-   * lines: [{speaker, text, scene?, sfx?}], opts: {start, onIndex(i), onDone(), cast:[charId...], title} */
+   * lines: [{speaker, text, scene?, bg?, pose?, sfx?}], opts: {start, onIndex(i), onDone(), cast:[charId...], title, cls, rest}
+   *   bg: 컷신 배경 키(scenes.js CUTS · assets.js story) · pose: 말하는 캐릭터의 포즈 · rest: 듣는 캐릭터의 포즈(엔딩: back) */
   SL.dialog = function (root, lines, opts) {
     opts = opts || {};
     var story = window.SL_STORY, idx = SL.clamp(opts.start || 0, 0, Math.max(0, lines.length - 1));
     var typing = false, typeTimer = null, full = '', shownN = 0, done = false, savedIdx = opts.start || 0;
+    var rest = opts.rest || 'idle', talker = null;
     // 등장인물(말하는 순서대로). 아르케는 SVG 아바타.
     var cast = opts.cast || [];
     if (!opts.cast) lines.forEach(function (l) { if (l.speaker && cast.indexOf(l.speaker) < 0) cast.push(l.speaker); });
@@ -490,7 +510,7 @@
     cast.forEach(function (id, i) {
       var a = h('div.actor', { 'data-id': id, class: 'pos' + i });
       if (id === 'arche') a.innerHTML = SL.scenes.arche();
-      else a.appendChild(ui.charImg(id));
+      else a.appendChild(ui.charImg(id, '', rest));
       actorEl[id] = a; actors.appendChild(a);
     });
     var nameEl = h('div.dlg-name'), textEl = h('div.dlg-text'), hint = h('div.dlg-next', '▶');
@@ -504,10 +524,21 @@
     function show(i) {
       idx = i;
       var l = lines[i];
-      if (l.scene) SL.scenes.set(l.scene);
-      if (l.sfx) { SL.audio.sfx(l.sfx); fx.flash('white'); fx.shake(); }
+      if (l.scene) SL.scenes.set(l.scene, l.bg);
+      if (l.sfx === 'shatter' && !SL.art.low) {
+        // 코어가 깨지는 순간: 금 가는 소리와 함께 0.5초 멈췄다가(장면이 정지) 섬광·흔들림·파편
+        SL.audio.sfx('crack');
+        ui.later(function () { SL.audio.sfx('shatter'); fx.flash('white'); fx.shake(); }, 520);
+      } else if (l.sfx) { SL.audio.sfx(l.sfx); fx.flash('white'); fx.shake(); }
       var sp = l.speaker;
-      Object.keys(actorEl).forEach(function (id) { actorEl[id].classList.toggle('on', id === sp); });
+      talker = null;
+      Object.keys(actorEl).forEach(function (id) {
+        actorEl[id].classList.toggle('on', id === sp);
+        if (id === 'arche') return;
+        // 말하는 캐릭터는 말하는 리듬(또는 그 대사에 지정한 포즈), 듣는 캐릭터는 rest 포즈
+        SL.art.setPose(actorEl[id], id === sp ? (l.pose || 'talk') : rest);
+        if (id === sp && !l.pose) talker = actorEl[id];
+      });
       layer.classList.toggle('narration', !sp);
       layer.classList.toggle('heroes', l.scene === 'heroes');
       layer.classList.toggle('arche-on', sp === 'arche');
@@ -528,7 +559,10 @@
       // 그리기만 해서는 저장하지 않는다 — 대사 번호가 실제로 바뀌었을 때만 알린다
       if (opts.onIndex && i !== savedIdx) { savedIdx = i; opts.onIndex(i); }
     }
-    function endType() { clearInterval(typeTimer); typing = false; textEl.textContent = full; hint.style.visibility = ''; }
+    function endType() {
+      clearInterval(typeTimer); typing = false; textEl.textContent = full; hint.style.visibility = '';
+      if (talker) { SL.art.setPose(talker, 'idle', { quiet: true }); talker = null; } // 말이 끝나면 숨 고르기로
+    }
     function finish() {
       if (done) return;
       done = true; clearInterval(typeTimer);
@@ -571,6 +605,11 @@
     body.appendChild(h('div.t-row',
       tbtn(SL.audio.muted ? '🔇 소리 꺼짐' : '🔊 소리 켜짐', function () { SL.audio.unlock(); SL.audio.setMuted(!SL.audio.muted); renderTeacher(); }, 'wide'),
       tbtn('⛶ 전체화면', function () { ui.fullscreen(); }, 'wide')));
+    // 연출 줄이기: 입자·화면 흔들림·3D 기울임·카메라 이동을 끈다(느린 전자칠판 PC 용). 이 브라우저에 기억된다
+    var lowBtn = tbtn(SL.art.low ? '🎬 연출 줄이기: 켜짐' : '🎬 연출 줄이기: 꺼짐', function () { SL.art.setLow(!SL.art.low); renderTeacher(); }, 'wide' + (SL.art.low ? ' cur' : ''));
+    lowBtn.setAttribute('data-act', 'lowfx'); lowBtn.setAttribute('aria-pressed', SL.art.low ? 'true' : 'false');
+    lowBtn.title = '입자, 화면 흔들림, 캐릭터의 3D 기울임, 배경 카메라 이동을 끕니다';
+    body.appendChild(h('div.t-row', lowBtn));
     var last = S.undo[S.undo.length - 1];
     body.appendChild(h('div.t-row',
       tbtn('↩ 되돌리기' + (last ? ' — 「' + SL.esc(last.label) + '」 직전으로' : ''), function () {

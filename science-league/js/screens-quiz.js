@@ -16,11 +16,11 @@
   };
 
   /* 진행자 캐릭터(문제 화면 왼쪽) */
-  SL.hostBox = function (say) {
+  SL.hostBox = function (say, pose) {
     var S = SL.state, st = story.stages[S.cur.stageId], c = story.characters[st.host];
     return h('div.host', { style: '--c:' + c.color + ';--d:' + c.dark },
       say ? h('div.host-say', say) : null,
-      ui.charImg(st.host), h('div.host-name', c.name));
+      ui.charImg(st.host, '', pose || 'idle', 'host'), h('div.host-name', c.name));
   };
 
   SL.screens.mission = function (root) {
@@ -204,7 +204,14 @@
       }, { 'data-act': 'q-next', 'data-primary': true }));
     }
 
-    root.appendChild(h('div.quiz', SL.hostBox(), board, side));
+    // 진행 캐릭터의 표정: 문제를 읽는 동안 = 생각, 시간 종료·정답 공개 = 놀람, 채점 뒤 = 정답 팀이 있으면 기쁨 / 오답뿐이면 시무룩
+    var hostPose = (qc.phase === 'read' || qc.phase === 'run') ? 'think' : (qc.phase === 'timeup' || qc.phase === 'reveal') ? 'surprised' : 'idle';
+    if (qc.phase === 'scored' && qc.deltas) {
+      var marksNow = S.teams.map(function (t) { return qc.deltas[t.id] && qc.deltas[t.id].mark; });
+      hostPose = marksNow.indexOf('o') >= 0 ? 'happy' : marksNow.indexOf('x') >= 0 ? 'sad' : 'idle';
+    }
+    if (qc.phase === 'run' && !qc.paused) SL.audio.duck(true); // 타이머가 가는 동안은 배경음악을 살짝 낮춘다
+    root.appendChild(h('div.quiz', SL.hostBox(null, hostPose), board, side));
     fitText(board, textEl, img ? 50 : 72);
   }
 

@@ -56,7 +56,7 @@
     var box = h('div.g-box.g-' + type);
     var foot = h('div.g-foot');
     var wrap = h('div.gplay', { style: '--c:' + c.color + ';--d:' + c.dark, 'data-game': type },
-      h('div.g-turn', h('div.g-turn-pic', ui.charImg(t.char)),
+      h('div.g-turn', h('div.g-turn-pic', ui.charImg(t.char, '', mini.results[tid] && mini.results[tid].dq ? 'sad' : 'idle', 'turn:' + tid)),
         h('div', h('small', info.name + ' · ' + (turn + 1) + ' / ' + mini.order.length), h('b', t.name + ' 차례'))),
       box, foot);
     root.appendChild(wrap);
@@ -106,6 +106,7 @@
       extra = extra || {}; extra.note = text;
       E.miniSet(tid, v, dq, extra); SL.save();
       SL.audio.sfx(dq ? 'bad' : 'ok');
+      SL.art.setPose(wrap.querySelector('.g-turn-pic'), dq ? 'sad' : 'happy', dq ? null : { ms: 2200 });
       if (!dq) { var p = ui.pos(box); fx.burst(p.x, p.y, [c.color, '#fff', '#fde047'], 22); }
       ui.guard(); // 멈춘 직후의 두 번째 Space·터치가 [다음 팀]까지 누르지 않게
       showRecord(m.results[tid]);
