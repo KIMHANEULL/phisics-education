@@ -6,6 +6,7 @@
 window.SL_STORY = {
   title: 'SCIENCE LEAGUE',
   subtitle: '4개의 세계',
+  creed: '네 세계가 깨진 코어를 되살리는 리그', // 타이틀·월드맵·FINAL 에 한 줄로 보이는 컨셉 문구
 
   narrator: { id: 'arche', name: '아르케', role: '코어의 마지막 파편' },
 

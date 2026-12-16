@@ -40,7 +40,7 @@
       }, { 'data-act': 'new' }),
       h('div.title-sub', soundBtn, ui.btn('⛶ 전체화면', 'ghost small', function () { ui.fullscreen(); }, { 'data-act': 'full' }))
     );
-    root.appendChild(h('div.title-wrap', logo(), lineup, menu));
+    root.appendChild(h('div.title-wrap', logo(), story.creed ? h('div.creed', story.creed) : null, lineup, menu));
     if (canResume) {
       var sid = S.cur ? S.cur.stageId : E.stageId();
       root.appendChild(h('div.title-save', '저장된 게임: ' + story.stages[sid].no + ' ' + story.stages[sid].name + ' · ' + S.teams.length + '팀'));
@@ -297,7 +297,7 @@
     }, { 'data-act': 'enter', 'data-primary': true });
     var panel = h('div.map-panel', h('div', h('small', stage.no + ' · ' + stage.mission), h('b', stage.name), h('p', stage.blurb)), enter);
     root.appendChild(panel);
-    root.appendChild(h('div.map-title', h('b', 'WORLD MAP'), h('span', '에너지 조각을 모아 코어 아레나로!')));
+    root.appendChild(h('div.map-title', h('b', 'WORLD MAP'), h('span', '에너지 조각을 모아 코어 아레나로!'), story.creed ? h('div', h('em.creed', story.creed)) : null));
 
     if (from !== cur && startLen !== target) {
       // 말 이동 연출

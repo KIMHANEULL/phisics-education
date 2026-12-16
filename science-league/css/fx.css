@@ -123,6 +123,8 @@
 .core-pos { position: absolute; width: 340px; height: 500px; margin: -250px 0 0 -170px; pointer-events: none; }
 .core-pos.small { width: 190px; height: 230px; margin: -115px 0 0 -95px; }
 .core-pos.mid { width: 150px; height: 300px; margin: -150px 0 0 -75px; }
+.core-pos.tl { width: 90px; height: 180px; margin: -90px 0 0 -45px; }
+.core-pos.tl .core-glow { width: 300px; height: 300px; margin: -150px; }
 .corefx { position: absolute; inset: 0; }
 .core-glow { position: absolute; left: 50%; top: 50%; width: 560px; height: 560px; margin: -280px; border-radius: 50%;
   background: radial-gradient(circle, rgba(255, 255, 255, .9), rgba(103, 232, 249, .45) 38%, rgba(103, 232, 249, 0) 70%); animation: corePulse 2.8s ease-in-out infinite; }
@@ -324,3 +326,11 @@
 #stage.lowfx .core-rotset, #stage.lowfx .st-shattered .core-body { animation: none; }
 #stage.lowfx .shards.fly .shd { animation: shdFly .9s .1s ease-out forwards; }
 #stage.lowfx .shat-flash { animation-delay: .1s; }
+
+/* ── 한 줄 컨셉: 네 세계가 깨진 코어를 되살리는 리그 ── */
+.creed { font-style: normal; font-family: var(--ft); font-size: 34px; line-height: 1.2; color: #fff7d6; white-space: nowrap; padding: 6px 30px 8px; border-radius: 999px; background: rgba(10, 6, 40, .78); border: 3px solid rgba(253, 224, 71, .55); box-shadow: 0 4px 0 rgba(0, 0, 0, .35); }
+.creed::before, .creed::after { content: '◆'; font-size: 20px; color: #fde047; margin: 0 14px; vertical-align: 4px; }
+.title-wrap > .creed { position: absolute; left: 50%; top: 336px; transform: translateX(-50%); animation: pop .5s 1.2s both; z-index: 2; }
+.map-title .creed { display: inline-block; margin-top: 8px; font-size: 26px; padding: 4px 18px 6px; }
+.map-title .creed::before, .map-title .creed::after { font-size: 15px; margin: 0 8px; }
+.br-title .creed { display: inline-block; margin-left: 26px; vertical-align: 14px; font-size: 28px; }

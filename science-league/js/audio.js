@@ -10,7 +10,7 @@
 (function () {
   var SL = window.SL;
   var A = { ctx: null, master: null, bgmGain: null, sfxGain: null, muted: false, theme: null, want: null, _ahead: 0.7 };
-  var LEVEL = 0.8, BGM = 0.62, SFX = 0.55, DUCK = 0.5, XF = 1.0; // 전체 음량 · 배경음악 · 효과음 · 덕킹 비율 · 교차 페이드(초)
+  var LEVEL = 0.17, BGM = 0.62, SFX = 1.6, DUCK = 0.5, XF = 1.0; // 전체 음량 · 배경음악 · 효과음 · 덕킹 비율 · 교차 페이드(초)
   var timer = null, deck = null, ducked = false, rev = null;
 
   A.muted = SL.store.getMuted();
@@ -40,7 +40,7 @@
       comp.threshold.value = -22; comp.knee.value = 14; comp.ratio.value = 4; comp.attack.value = 0.008; comp.release.value = 0.28;
       comp.connect(out);
       var lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6200; lp.Q.value = 0.5; lp.connect(comp);
-      var shelf = c.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 3000; shelf.gain.value = -9; shelf.connect(lp);
+      var shelf = c.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 3000; shelf.gain.value = -6; shelf.connect(lp);
       A.bgmGain = c.createGain(); A.bgmGain.gain.value = BGM; A.bgmGain.connect(shelf);
       A.sfxGain = c.createGain(); A.sfxGain.gain.value = SFX; A.sfxGain.connect(shelf);
       rev = c.createConvolver(); rev.buffer = impulse(c);
@@ -154,9 +154,15 @@
     },
     clear: function (d, t) { [67, 72, 76, 79, 84].forEach(function (n, i) { bell(d, hz(n), t + i * 0.1, 0.12, 0.3); }); }
   };
+  /* 짧은 소리는 같은 크기라도 작게 들리므로 소리마다 보정한다(측정값 기준: 가장 큰 소리도 -16 dBFS 아래) */
+  var TRIM = { click: 1.9, type: 2.8, next: 2, tick: 3, tickHot: 2.1, timeup: 1.3, bad: 1.3, mark: 2.2, coin: 1.8, power: 1.5, whoosh: 2.8, crack: 2.5, step: 2.2, go: 1.25, drum: 0.75 };
   A.sfx = function (name) {
     if (!A.ctx || A.ctx.state !== 'running' || A.muted || !SFX_LIST[name]) return;
-    try { SFX_LIST[name](A.sfxGain, A.ctx.currentTime + 0.005); } catch (e) { /* 소리 실패는 진행에 영향 없음 */ }
+    try {
+      var g = A.ctx.createGain(); g.gain.value = TRIM[name] || 1; g.connect(A.sfxGain); // 소리마다 음량 보정
+      SFX_LIST[name](g, A.ctx.currentTime + 0.005);
+      setTimeout(function () { try { g.disconnect(); } catch (e) { /* 무시 */ } }, 8000);
+    } catch (e) { /* 소리 실패는 진행에 영향 없음 */ }
   };
   /* 기억력 타일 음 */
   A.note = function (i) {
@@ -171,15 +177,22 @@
     pad: function (d, n, t, dur, v) {
       var att = Math.min(0.9, dur * 0.4), g = envGain(t, att, v, dur - att, 0.5); g.connect(d.pad);
       osc('triangle', hz(n), t, g._end, g, -6); osc('triangle', hz(n), t, g._end, g, 7);
+      var g2 = envGain(t, att * 1.2, v * 0.3, dur - att, 0.4); g2.connect(d.pad); osc('sine', hz(n) * 2, t, g2._end, g2, 3); // 옥타브 위 배음(작은 스피커에서도 들리게)
     },
     /* 하프: 뜯는 소리 */
-    harp: function (d, n, t, dur, v) { var g = envGain(t, 0.006, v, 0, 0.3 + 0.12 * Math.min(2, dur)); g.connect(d.harp); osc('triangle', hz(n), t, g._end, g); },
+    harp: function (d, n, t, dur, v) {
+      v *= 1.3;
+      var g = envGain(t, 0.006, v, 0, 0.3 + 0.12 * Math.min(2, dur)); g.connect(d.harp); osc('triangle', hz(n), t, g._end, g);
+      var g2 = envGain(t, 0.005, v * 0.3, 0, 0.12); g2.connect(d.harp); osc('sine', hz(n) * 2, t, g2._end, g2); // 뜯는 순간의 밝은 배음
+    },
     bell: function (d, n, t, dur, v) { bell(d.bell, hz(n), t, v, 0.26 + 0.14 * Math.min(2, dur)); },
     /* 플루트: 사인 + 옅은 삼각파, 긴 음에는 늦게 걸리는 약한 비브라토 */
     flute: function (d, n, t, dur, v) {
+      v *= 1.35;
       var c = A.ctx, f = hz(n), g = envGain(t, 0.07, v, Math.max(0.02, dur - 0.09), 0.09); g.connect(d.lead);
-      var o1 = osc('sine', f, t, g._end, g), g2 = c.createGain(); g2.gain.value = 0.22; g2.connect(g);
+      var o1 = osc('sine', f, t, g._end, g), g2 = c.createGain(); g2.gain.value = 0.3; g2.connect(g);
       var o2 = osc('triangle', f, t, g._end, g2);
+      var g3 = c.createGain(); g3.gain.value = 0.16; g3.connect(g); osc('sine', f * 2, t, g._end, g3); // 숨결 같은 2배음
       if (dur > 0.45) {
         var lfo = c.createOscillator(), lg = c.createGain();
         lfo.frequency.value = 5.2; lg.gain.setValueAtTime(0, t + 0.2); lg.gain.linearRampToValueAtTime(f * 0.0055, t + 0.55);
@@ -188,13 +201,15 @@
     },
     /* 낮은 현(길게) */
     low: function (d, n, t, dur, v) {
+      v *= 0.5;
       var att = Math.min(0.16, dur * 0.3), g = envGain(t, att, v, dur - att, 0.26); g.connect(d.low);
-      osc('sine', hz(n), t, g._end, g); osc('triangle', hz(n), t, g._end, g, 4);
+      osc('sine', hz(n), t, g._end, g); osc('triangle', hz(n), t, g._end, g, 4); osc('triangle', hz(n) * 2, t, g._end, g, -3);
     },
     /* 낮은 현(짧게 뜯음) */
-    pizz: function (d, n, t, dur, v) { var g = envGain(t, 0.008, v, 0, 0.2); g.connect(d.low); osc('sine', hz(n), t, g._end, g); osc('triangle', hz(n), t, g._end, g); },
+    pizz: function (d, n, t, dur, v) { v *= 0.55; var g = envGain(t, 0.008, v, 0, 0.2); g.connect(d.low); osc('sine', hz(n), t, g._end, g); osc('triangle', hz(n), t, g._end, g); osc('triangle', hz(n) * 2, t, g._end, g); },
     /* 부드러운 팀파니: 살짝 내려앉는 낮은 사인 */
     timp: function (d, n, t, dur, v) {
+      v *= 0.7;
       var g = envGain(t, 0.006, v, 0.02, 0.36); g.connect(d.perc);
       var o = osc('sine', hz(n) * 1.35, t, g._end, g); o.frequency.exponentialRampToValueAtTime(hz(n), t + 0.07);
       var g2 = envGain(t, 0.004, v * 0.35, 0, 0.07); g2.connect(d.perc); osc('triangle', hz(n) * 2, t, g2._end, g2);
@@ -427,7 +442,7 @@
     d.g.gain.setValueAtTime(0, now); d.g.gain.linearRampToValueAtTime(1, now + XF); // 페이드 인
     d.g.connect(A.bgmGain);
     function bus(freq) { var f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; f.Q.value = 0.6; f.connect(d.g); return f; }
-    d.pad = bus(1150); d.harp = bus(2500); d.bell = bus(3000); d.lead = bus(2300); d.low = bus(420); d.perc = bus(360);
+    d.pad = bus(1700); d.harp = bus(3200); d.bell = bus(3600); d.lead = bus(3200); d.low = bus(700); d.perc = bus(420);
     return d;
   }
   function dropDeck(d, hard) {

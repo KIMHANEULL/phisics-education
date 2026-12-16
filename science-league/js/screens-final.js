@@ -35,7 +35,7 @@
     if (E.applyWinsNeeded()) SL.save(); // n선승 설정이 낮아져 이미 승수에 닿은 경기가 있으면 바로 승자로
     var lay = LAYOUT[Math.min(4, f.n)], nextId = E.nextMatchId(), done = E.finalDone();
     var wrap = h('div.bracket');
-    wrap.appendChild(h('div.br-title', h('small', 'FINAL · 코어 아레나'), h('b', '점화자 결정전')));
+    wrap.appendChild(h('div.br-title', h('small', 'FINAL · 코어 아레나'), h('b', '점화자 결정전'), story.creed ? h('em.creed', story.creed) : null));
     wrap.appendChild(h('div', { html: '<svg class="br-lines" viewBox="0 0 1920 830">' + lay.lines.map(function (d) { return '<path d="' + d + '"/>'; }).join('') + '</svg>' }));
     f.order.forEach(function (mid) {
       var m = f.matches[mid], pos = lay[mid];
