@@ -1,4 +1,4 @@
-/* 화면: 미니게임 (정확히 10초 · 반응 속도 · 기억력 · 도착 시각 예측 · 교실 실물 게임) */
+/* 화면: 미니게임 (정확히 10초 · 반응 속도 · 기억력 · 도착 시각 예측 · 병뚜껑 컬링 · 종이공 농구 · 교실 실물 게임) */
 (function () {
   var SL = window.SL, h = SL.h, E = SL.engine, ui = SL.ui, fx = SL.fx, P = SL.physics;
   var story = window.SL_STORY;
@@ -8,12 +8,14 @@
   SL.fmtRec = function (type, r) {
     if (!r) return '–';
     if (r.dq) return '실격';
+    if (r.none && (r.v == null || r.v === '')) return '무기록'; // 도전은 끝났지만 기록이 없다(컬링에서 모두 아웃)
     if (r.v == null || r.v === '') return '–';
     var v = Number(r.v);
     if (type === 'ten' || type === 'predict') return v.toFixed(2) + '초';
     if (type === 'reaction') return Math.round(v) + ' ms';
     if (type === 'memory') return v + '단계';
-    return v + (E.gameInfo(type).unit || '');
+    var unit = E.gameInfo(type).unit || '';
+    return v + (unit === 'cm' ? ' ' : '') + unit;
   };
 
   SL.RX_MIN_MS = 100; // 반응 속도 하한: 신호 뒤 이보다 빨리 누른 것은 반응이 아니라 찍은 것으로 본다
@@ -80,7 +82,7 @@
     }
 
     var rec = mini.results[tid];
-    if (rec && (rec.dq || hasVal(rec))) {
+    if (rec && (rec.dq || rec.none || hasVal(rec))) {
       box.appendChild(h('div.g-done', { 'data-done': '' },
         h('small', rec.dq ? '이 팀은 실격으로 기록되어 있습니다' : '이 팀의 도전은 끝났습니다'),
         h('b', SL.fmtRec(type, rec)), rec.note ? h('span', rec.note) : null,
@@ -92,7 +94,8 @@
     var ctl = {
       /* 판이 달리기 시작했다: 끝날 때까지 밖에서 온 다시 그리기가 이 판을 끊지 않게 한다 */
       live: function () { ui.hold(function () { var m = M(); return !!m && !m.results[tid]; }); },
-      solo: true
+      solo: true,
+      char: t.char, color: c.color
     };
     if (type === 'predict') {
       // 한 시도에서는 모든 팀이 같은 문제: 처음 그릴 때 한 번 뽑아 저장해 둔다
@@ -105,9 +108,10 @@
       if (!m) return; // 그 사이 다른 단계로 넘어갔다: 기록하지 않는다
       extra = extra || {}; extra.note = text;
       E.miniSet(tid, v, dq, extra); SL.save();
-      SL.audio.sfx(dq ? 'bad' : 'ok');
-      SL.art.setPose(wrap.querySelector('.g-turn-pic'), dq ? 'sad' : 'happy', dq ? null : { ms: 2200 });
-      if (!dq) { var p = ui.pos(box); fx.burst(p.x, p.y, [c.color, '#fff', '#fde047'], 22); }
+      var sad = dq || !!extra.none; // 실격·무기록
+      SL.audio.sfx(sad ? 'bad' : 'ok');
+      SL.art.setPose(wrap.querySelector('.g-turn-pic'), sad ? 'sad' : 'happy', sad ? null : { ms: 2200 });
+      if (!sad) { var p = ui.pos(box); fx.burst(p.x, p.y, [c.color, '#fff', '#fde047'], 22); }
       ui.guard(); // 멈춘 직후의 두 번째 Space·터치가 [다음 팀]까지 누르지 않게
       showRecord(m.results[tid]);
     }, ctl);
@@ -124,6 +128,7 @@
     var first = done ? mini.applied : E.miniRanking(type, mini.results);
     var step = (type === 'ten' || type === 'predict') ? '0.01' : '1', s = Number(step) === 1 ? 1 : 0.05;
     var table = h('div.g-table'), refs = [];
+    var slingNote = info.digital && (type === 'curling' || type === 'basket');
     var revealEl = h('div.g-reveal', { 'data-reveal': '' });
 
     function paint() {
@@ -144,14 +149,16 @@
         if (o.input) {
           if (document.activeElement !== o.input) o.input.value = rec.v != null ? rec.v : '';
           o.minus.disabled = o.plus.disabled = !has;
-          o.wipe.disabled = !has && !rec.dq;
+          o.wipe.disabled = !has && !rec.dq && !rec.none;
           if (o.dq) { o.dq.innerHTML = rec.dq ? '실격 ✓' : '실격'; o.dq.classList.toggle('on', !!rec.dq); }
         }
         // 「도착 시각 예측」: 누른 시각은 실제 도착 시각과 함께, 모든 팀이 끝난 뒤에만 보여 준다
         var t = showPredict && pc && typeof rec.t === 'number' && !rec.dq ? rec.t : null;
         // 오차는 화면에 보이는 소수 둘째 자리 값끼리 뺀 값(「실제 − 누른 = 오차」가 화면에서 맞게)
         var dt = t == null ? 0 : SL.predictErr(t, pc.tGoal);
-        o.note.textContent = t == null ? '' : '누른 시각 ' + t.toFixed(2) + '초 (' + (dt === 0 ? '정확!' : dt.toFixed(2) + '초 ' + (t > pc.tGoal ? '늦음' : '빠름')) + ')';
+        // 새총 게임(디지털 컬링·농구): 투구·슛별 내용. 선생님이 기록을 고치면 그 설명은 사라진다
+        if (slingNote) o.note.textContent = rec.note && !rec.dq ? rec.note : '';
+        else o.note.textContent = t == null ? '' : '누른 시각 ' + t.toFixed(2) + '초 (' + (dt === 0 ? '정확!' : dt.toFixed(2) + '초 ' + (t > pc.tGoal ? '늦음' : '빠름')) + ')';
       });
       revealEl.innerHTML = '';
       if (pc && showPredict) {
@@ -380,6 +387,315 @@
       grow(); grow(); grow(); showSeq();
     }, { 'data-act': 'mem-start' });
     box.appendChild(h('div.mem', h('div.mem-side', lvl, cap, start), grid));
+  };
+
+  /* ───────── 새총 조작(병뚜껑 컬링 · 종이공 농구 공용) ─────────
+   * 손잡이(handle)를 누른 채 끌었다 놓는다. 마우스·터치 모두 pointer 이벤트로 받고, 누른 손가락을 끝까지 따라간다(setPointerCapture).
+   * o: {surface, handle, origin(){x,y}(surface 안의 px), maxPx, can(), onStart(), onPull(p), onRelease(p), onCancel()}  p = {dx, dy, len} (px, 최대 길이로 자른 값) */
+  function sling(o) {
+    var pid = null;
+    function pull(e) {
+      var r = o.surface.getBoundingClientRect(), k = (r.width / o.surface.offsetWidth) || 1, og = o.origin();
+      // surface 의 테두리 안쪽(자식 요소가 놓이는 좌표)을 기준으로 잰다
+      var dx = (e.clientX - r.left) / k - o.surface.clientLeft - og.x, dy = (e.clientY - r.top) / k - o.surface.clientTop - og.y, len = Math.sqrt(dx * dx + dy * dy);
+      if (len > o.maxPx) { dx *= o.maxPx / len; dy *= o.maxPx / len; len = o.maxPx; }
+      return { dx: dx, dy: dy, len: len };
+    }
+    o.handle.addEventListener('pointerdown', function (e) {
+      if (pid != null || e.button > 0 || !o.can()) return;
+      e.preventDefault();
+      pid = e.pointerId;
+      try { o.handle.setPointerCapture(pid); } catch (err) { /* 잡지 못해도 손잡이 위에서는 움직인다 */ }
+      o.onStart(); o.onPull({ dx: 0, dy: 0, len: 0 });
+    });
+    o.handle.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== pid) return;
+      e.preventDefault();
+      o.onPull(pull(e));
+    });
+    o.handle.addEventListener('pointerup', function (e) {
+      if (e.pointerId !== pid) return;
+      pid = null;
+      try { o.handle.releasePointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+      o.onRelease(pull(e));
+    });
+    function cancel(e) { if (pid == null || e.pointerId !== pid) return; pid = null; o.onCancel(); }
+    o.handle.addEventListener('pointercancel', cancel);
+    o.handle.addEventListener('lostpointercapture', cancel);
+  }
+  function svgEl(tag, attrs) {
+    var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+    return el;
+  }
+  function trimNum(x, d) { return x.toFixed(d).replace(/\.?0+$/, ''); }
+  var V0 = 'v<sub>0</sub>';
+
+  /* ───────── 병뚜껑 컬링(디지털) ─────────
+   * 위에서 내려다본 판. 병뚜껑을 뒤로 당겼다 놓으면 반대쪽으로 출발해 마찰로 느려지다 멈춘다.
+   * 위치는 매 프레임 P.curlingPos(해석 식)에 경과 시간을 넣어 구한다. 조정값: data/config.js 의 curling */
+  G.curling = function (box, done, ctl) {
+    var C = SL.store.getConfig().curling, K = C.pxPerM;
+    var W = C.length * K, Hh = C.width * K, ox = C.startX * K, oy = Hh / 2, tx = C.targetX * K, capR = C.capR * K;
+    var state = 'aim', n = 0, recs = [], shot = null, t0 = 0, glow = null;
+    var rink = h('div.cl-rink', { style: 'width:' + W + 'px;height:' + Hh + 'px' });
+    // 눈금: 출발선에서 잰 거리(m)
+    for (var d = Math.ceil(-C.startX * 2) / 2; d <= C.length - C.startX + 1e-9; d += 0.5) {
+      var whole = Math.abs(d - Math.round(d)) < 1e-9;
+      rink.appendChild(h('i.cl-tick' + (whole ? '.major' : '') + (Math.abs(d) < 1e-9 ? '.start' : ''), { style: 'left:' + ((C.startX + d) * K) + 'px' }, whole && d >= 0 ? h('em', Math.round(d) + ' m') : null));
+    }
+    var rings = C.rings.map(function (r, i) {
+      return h('i.cl-ring.r' + i, { 'data-ring': i, style: 'left:' + tx + 'px;top:' + oy + 'px;width:' + (2 * r * K) + 'px;height:' + (2 * r * K) + 'px' });
+    });
+    rings.slice().reverse().forEach(function (el) { rink.appendChild(el); });
+    rink.appendChild(h('i.cl-center', { style: 'left:' + tx + 'px;top:' + oy + 'px' }));
+    rink.appendChild(h('b.cl-goal', { style: 'left:' + tx + 'px' }, '과녁 ' + trimNum(C.targetX - C.startX, 2) + ' m'));
+    var svg = svgEl('svg', { class: 'cl-svg', width: W, height: Hh, viewBox: '0 0 ' + W + ' ' + Hh });
+    var band1 = svgEl('line', { class: 'sl-band' }), band2 = svgEl('line', { class: 'sl-band' }), guide = svgEl('line', { class: 'sl-guide' });
+    svg.appendChild(band1); svg.appendChild(band2); svg.appendChild(guide);
+    svg.appendChild(svgEl('circle', { class: 'sl-post', cx: ox, cy: oy - 58, r: 9 })); svg.appendChild(svgEl('circle', { class: 'sl-post', cx: ox, cy: oy + 58, r: 9 }));
+    rink.appendChild(svg);
+    var marks = h('div.cl-marks'); rink.appendChild(marks);
+    var cap = h('div.cl-cap', { style: 'width:' + (2 * capR) + 'px;height:' + (2 * capR) + 'px;--c:' + (ctl && ctl.color || '#fb923c') }, h('i'));
+    rink.appendChild(cap);
+    var grab = h('div.sl-grab', { 'data-grab': '', style: 'left:' + ox + 'px;top:' + oy + 'px', 'aria-label': '병뚜껑: 잡고 뒤로 당겼다 놓기' });
+    rink.appendChild(grab);
+    var chips = h('div.sl-chips'), fill = h('i'), gauge = h('div.sl-gauge', h('small', '세기'), h('div.sl-bar', fill));
+    var line1 = h('b', ''), line2 = h('span', ''), cap2 = h('div.sl-cap', line1, line2);
+    function place(x, y, rot, pulled) {
+      cap.style.transform = 'translate(' + (x - capR) + 'px,' + (y - capR) + 'px) rotate(' + rot.toFixed(1) + 'deg)';
+      cap.classList.toggle('pulled', !!pulled);
+    }
+    function bands(x, y, on) {
+      [band1, band2].forEach(function (b, i) {
+        b.setAttribute('x1', ox); b.setAttribute('y1', oy + (i ? 58 : -58)); b.setAttribute('x2', x); b.setAttribute('y2', y);
+        b.style.display = on ? '' : 'none';
+      });
+    }
+    function paintChips() {
+      chips.innerHTML = '';
+      for (var i = 0; i < C.throws; i++) {
+        var r = recs[i];
+        chips.appendChild(h('i', { class: i < recs.length ? (r == null ? 'out' : 'on') : (i === n && state !== 'end' ? 'cur' : '') },
+          h('small', (i + 1) + '차'), i < recs.length ? (r == null ? '아웃' : r + ' cm') : ''));
+      }
+    }
+    function say(a, b, html) { line1.textContent = a; if (html) line2.innerHTML = b; else line2.textContent = b || ''; }
+    function ready() {
+      state = 'aim'; shot = null; grab.style.display = '';
+      cap.classList.remove('out'); place(ox, oy, 0); bands(ox, oy, false); guide.style.display = 'none'; fill.style.width = '0%';
+      paintChips();
+    }
+    sling({
+      surface: rink, handle: grab, maxPx: C.pullMax * K,
+      origin: function () { return { x: ox, y: oy }; },
+      can: function () { return state === 'aim'; },
+      onStart: function () {
+        if (glow) { glow.classList.remove('hit'); glow = null; }
+        say('놓으면 발사!', '뒤로 많이 당길수록 빠르게 출발합니다. 너무 조금 당기고 놓으면 취소.');
+      },
+      onPull: function (p) {
+        place(ox + p.dx, oy + p.dy, 0, true); bands(ox + p.dx, oy + p.dy, true);
+        var okLen = p.len >= C.pullMin * K;
+        fill.style.width = (p.len / (C.pullMax * K) * 100).toFixed(1) + '%';
+        gauge.classList.toggle('max', p.len >= C.pullMax * K - 0.5); gauge.classList.toggle('low', !okLen);
+        // 발사 방향 안내선(짧게, 길이는 세기와 무관 — 어디까지 갈지는 보여 주지 않는다)
+        if (okLen) {
+          var ux = -p.dx / p.len, uy = -p.dy / p.len;
+          guide.setAttribute('x1', ox + ux * 50); guide.setAttribute('y1', oy + uy * 50); guide.setAttribute('x2', ox + ux * 170); guide.setAttribute('y2', oy + uy * 170);
+        }
+        guide.style.display = okLen ? '' : 'none';
+      },
+      onRelease: function (p) {
+        var sh = P.curlingShot(C, p.dx / K, p.dy / K);
+        if (!sh) { ready(); say('조금 더 당겨야 발사됩니다', '병뚜껑을 잡고 뒤로 당겼다 놓으세요.'); return; }
+        launch(sh, p);
+      },
+      onCancel: function () { ready(); say('다시 잡아 주세요', '병뚜껑을 잡고 뒤로 당겼다 놓으세요.'); }
+    });
+    function launch(sh, p) {
+      shot = sh; state = 'slide'; t0 = performance.now(); n++;
+      grab.style.display = 'none'; bands(ox, oy, false); guide.style.display = 'none';
+      marks.appendChild(h('i.sl-ghost', { style: 'left:' + (ox + p.dx) + 'px;top:' + (oy + p.dy) + 'px' })); // 방금 당긴 자리(다음 투구의 참고)
+      if (ctl && ctl.live) ctl.live(); // 이제부터 이 팀의 투구가 끝날 때까지 밖에서 온 다시 그리기가 판을 끊지 않는다
+      SL.audio.sfx('pluck'); SL.audio.sfx('slide', sh.tEnd);
+      say('미끄러지는 중…', '');
+      ui.frame(function (now) {
+        if (state !== 'slide') return false;
+        var t = (now - t0) / 1000, q = P.curlingPos(C, sh, t);
+        place(q.x * K, q.y * K + oy, q.s * 150); // 미끄러지며 살짝 돈다(1 m 에 150°)
+        if (t >= sh.tEnd) { rest(); return false; }
+      });
+    }
+    function rest() {
+      var sh = shot, q = P.curlingPos(C, sh, sh.tEnd), a = trimNum(sh.a, 4), dTxt = sh.dStop.toFixed(2);
+      state = 'rest';
+      place(q.x * K, q.y * K + oy, q.s * 150);
+      recs.push(sh.out ? null : sh.missCm);
+      var learn = '처음 속력 ' + V0 + ' = ' + sh.v0.toFixed(2) + ' m/s, 감속 a = μg = ' + a + ' m/s², ';
+      if (sh.out) {
+        cap.classList.add('out'); SL.audio.sfx('foul');
+        say('아웃! 판 밖으로 나갔습니다', learn + '멈출 때까지 필요한 거리 ' + V0 + '²/(2a) = ' + dTxt + ' m (판을 넘음)', true);
+      } else {
+        var ri = -1;
+        C.rings.forEach(function (r, i) { if (ri < 0 && sh.miss <= r) ri = i; });
+        SL.audio.sfx('settle');
+        if (ri >= 0) {
+          glow = rings[ri]; glow.classList.add('hit'); SL.audio.sfx('ring');
+          var pp = ui.pos(cap); fx.burst(pp.x, pp.y, ['#fb923c', '#fde047', '#fff'], ri === 0 ? 20 : 10); // 「연출 줄이기」면 입자는 나오지 않는다
+        }
+        marks.appendChild(h('i.cl-stop', { style: 'left:' + (q.x * K) + 'px;top:' + (q.y * K + oy) + 'px' }, h('em', n + '차')));
+        say('과녁 중심까지 ' + sh.missCm + ' cm' + (ri === 0 ? ' — 한가운데!' : ri > 0 ? ' — ' + (ri === 1 ? '가운데' : '바깥') + ' 링' : ''),
+          learn + '미끄러진 거리 ' + V0 + '²/(2a) = ' + dTxt + ' m', true);
+      }
+      paintChips();
+      if (n < C.throws) { ui.later(function () { if (state === 'rest') ready(); }, 1100); return; }
+      state = 'end'; paintChips();
+      var good = recs.filter(function (r) { return r != null; }), best = good.length ? Math.min.apply(null, good) : null;
+      var note = recs.map(function (r, i) { return (i + 1) + '차 ' + (r == null ? '아웃' : r + ' cm'); }).join(' · ');
+      done(best, false, note, best == null ? { none: true } : null);
+    }
+    SL._curl = { cfg: C, state: function () { return state; }, shot: function () { return shot; }, recs: recs, origin: { x: ox, y: oy } }; // 자동 검사용
+    box.appendChild(h('div.cl', rink, h('div.sl-panel', chips, gauge, cap2)));
+    ready();
+    say('병뚜껑을 잡고 뒤로 당겼다 놓으세요', '팀당 ' + C.throws + '번 · 과녁 중심에 가깝게 멈출수록 좋은 기록');
+  };
+
+  /* ───────── 종이공 농구(디지털) ─────────
+   * 옆에서 본 화면. 종이공을 뒤·아래로 당겼다 놓으면 반대쪽으로 날아간다(포물선 운동).
+   * 슛 전체(구간·충돌·득점)는 놓는 순간 P.hoopShot 이 계산하고, 화면은 매 프레임 P.hoopAt 에 경과 시간을 넣어 그린다. 조정값: data/config.js 의 hoop */
+  G.basket = function (box, done, ctl) {
+    var C = SL.store.getConfig().hoop, K = C.pxPerM, W = C.worldW * K, FLOOR = 520, R = C.ballR * K;
+    function X(x) { return x * K; } function Y(y) { return FLOOR - y * K; }
+    var ox = X(C.launchX), oy = Y(C.launchY);
+    var state = 'aim', n = 0, made = [], shot = null, t0 = 0, geo = P.hoopGeom(C, 0);
+    var field = h('div.hp', { style: 'width:' + W + 'px' });
+    field.appendChild(h('div.hp-floor', { style: 'top:' + FLOOR + 'px' }));
+    for (var d = 0; C.launchX + d <= C.worldW + 1e-9; d++) field.appendChild(h('i.hp-tick', { style: 'left:' + X(C.launchX + d) + 'px;top:' + FLOOR + 'px' }, h('em', d + ' m')));
+    var rimW = C.rimW * K, rimEl = h('i.hp-rim', { style: 'top:' + Y(C.rimY) + 'px;width:' + rimW + 'px' });
+    var distEl = h('b.hp-dist', { style: 'left:' + rimW / 2 + 'px;top:' + (Y(C.boardTop) - 58) + 'px' }, '');
+    var hoop = h('div.hp-hoop',
+      h('i.hp-pole', { style: 'left:' + (rimW + 6) + 'px;top:' + Y(C.boardBottom + 0.2) + 'px;height:' + (C.boardBottom + 0.2) * K + 'px' }),
+      h('i.hp-board', { style: 'left:' + rimW + 'px;top:' + Y(C.boardTop) + 'px;height:' + (C.boardTop - C.boardBottom) * K + 'px' }),
+      h('i.hp-net', { style: 'top:' + Y(C.rimY) + 'px;width:' + rimW + 'px' }), rimEl, distEl);
+    field.appendChild(hoop);
+    function setHoop() {
+      hoop.style.transform = 'translateX(' + X(geo.xF) + 'px)';
+      distEl.textContent = '림까지 ' + trimNum(geo.dist, 2) + ' m';
+    }
+    if (ctl && ctl.char) field.appendChild(h('div.hp-char', { style: 'left:' + (ox - 168) + 'px;top:' + (FLOOR - 190) + 'px' }, ui.charImg(ctl.char, '', 'side')));
+    var svg = svgEl('svg', { class: 'hp-svg', width: W, height: 568, viewBox: '0 0 ' + W + ' 568' });
+    var band1 = svgEl('line', { class: 'sl-band' }), band2 = svgEl('line', { class: 'sl-band' }), dots = [];
+    svg.appendChild(band1); svg.appendChild(band2);
+    for (var k = 0; k < 5; k++) { var dot = svgEl('circle', { class: 'sl-dot', r: 7 - k }); dots.push(dot); svg.appendChild(dot); }
+    svg.appendChild(svgEl('circle', { class: 'sl-post', cx: ox - 22, cy: oy - 40, r: 8 })); svg.appendChild(svgEl('circle', { class: 'sl-post', cx: ox + 22, cy: oy - 40, r: 8 }));
+    field.appendChild(svg);
+    var marks = h('div.hp-marks'); field.appendChild(marks);
+    var up = h('i.hp-up', '▲'); field.appendChild(up);
+    var ball = h('div.hp-ball', { style: 'width:' + 2 * R + 'px;height:' + 2 * R + 'px' }, h('i'));
+    field.appendChild(ball);
+    var grab = h('div.sl-grab', { 'data-grab': '', style: 'left:' + ox + 'px;top:' + oy + 'px', 'aria-label': '종이공: 잡고 뒤·아래로 당겼다 놓기' });
+    field.appendChild(grab);
+    var chips = h('div.sl-chips'), fill = h('i'), gauge = h('div.sl-gauge', h('small', '세기'), h('div.sl-bar', fill));
+    var line1 = h('b', ''), line2 = h('span', ''), cap2 = h('div.sl-cap', line1, line2);
+    field.appendChild(h('div.sl-panel.hp-panel', h('div.hp-prow', chips, gauge), cap2));
+    function place(x, y, rot) {
+      ball.style.transform = 'translate(' + (x - R) + 'px,' + (y - R) + 'px) rotate(' + rot.toFixed(1) + 'deg)';
+      up.style.display = y < -R ? 'block' : 'none'; // 화면 위로 나간 공: 어디쯤인지 화살표로
+      if (y < -R) up.style.left = x + 'px';
+    }
+    function bands(x, y, on) {
+      [band1, band2].forEach(function (b, i) {
+        b.setAttribute('x1', ox + (i ? 22 : -22)); b.setAttribute('y1', oy - 40); b.setAttribute('x2', x); b.setAttribute('y2', y);
+        b.style.display = on ? '' : 'none';
+      });
+      if (!on) dots.forEach(function (c) { c.style.display = 'none'; });
+    }
+    function paintChips() {
+      chips.innerHTML = '';
+      for (var i = 0; i < C.shots; i++) chips.appendChild(h('i', { class: i < made.length ? (made[i] ? 'on' : 'out') : (i === n && state !== 'end' ? 'cur' : '') }, i < made.length ? (made[i] ? '○' : '×') : String(i + 1)));
+    }
+    function say(a, b) { line1.textContent = a; line2.textContent = b || ''; }
+    function ready() {
+      state = 'aim'; shot = null; grab.style.display = '';
+      geo = P.hoopGeom(C, n); setHoop();
+      ball.classList.remove('gone'); rimEl.classList.remove('hit');
+      place(ox, oy, 0); bands(ox, oy, false); fill.style.width = '0%';
+      paintChips();
+    }
+    sling({
+      surface: field, handle: grab, maxPx: C.pullMax * K,
+      origin: function () { return { x: ox, y: oy }; },
+      can: function () { return state === 'aim'; },
+      onStart: function () { say('놓으면 발사!', '뒤·아래로 많이 당길수록 빠르게 날아갑니다. 너무 조금 당기고 놓으면 취소.'); },
+      onPull: function (p) {
+        place(ox + p.dx, oy + p.dy, 0); bands(ox + p.dx, oy + p.dy, true);
+        var okLen = p.len >= C.pullMin * K;
+        fill.style.width = (p.len / (C.pullMax * K) * 100).toFixed(1) + '%';
+        gauge.classList.toggle('max', p.len >= C.pullMax * K - 0.5); gauge.classList.toggle('low', !okLen);
+        // 궤적의 앞부분 몇 점만(0.05초 간격 5점) — 전체 포물선은 보여 주지 않는다
+        var v = C.k * p.len / K, vx = okLen ? -p.dx / p.len * v : 0, vy = okLen ? p.dy / p.len * v : 0;
+        dots.forEach(function (c, i) {
+          var t = 0.05 * (i + 1);
+          c.setAttribute('cx', X(C.launchX + vx * t)); c.setAttribute('cy', Y(C.launchY + vy * t - 0.5 * C.g * t * t));
+          c.style.display = okLen ? '' : 'none';
+        });
+      },
+      onRelease: function (p) {
+        var sh = P.hoopShot(C, n, p.dx / K, -p.dy / K); // 화면은 아래쪽이 +, 계산은 위쪽이 +
+        if (!sh) { ready(); say('조금 더 당겨야 발사됩니다', '종이공을 잡고 뒤·아래로 당겼다 놓으세요.'); return; }
+        launch(sh, p);
+      },
+      onCancel: function () { ready(); say('다시 잡아 주세요', '종이공을 잡고 뒤·아래로 당겼다 놓으세요.'); }
+    });
+    function shake() { hoop.classList.remove('shake'); void hoop.offsetWidth; hoop.classList.add('shake'); }
+    function launch(sh, p) {
+      shot = sh; state = 'fly'; t0 = performance.now(); n++;
+      grab.style.display = 'none'; bands(ox, oy, false);
+      marks.appendChild(h('i.sl-ghost', { style: 'left:' + (ox + p.dx) + 'px;top:' + (oy + p.dy) + 'px' })); // 방금 당긴 자리(다음 슛의 참고)
+      if (ctl && ctl.live) ctl.live(); // 이제부터 이 팀의 슛이 모두 끝날 때까지 밖에서 온 다시 그리기가 판을 끊지 않는다
+      SL.audio.sfx('pluck');
+      say('날아가는 중…', '');
+      var ev = 0, floors = 0, spin = sh.vx >= 0 ? 420 : -420;
+      ui.frame(function (now) {
+        if (state !== 'fly') return false;
+        var t = (now - t0) / 1000;
+        while (ev < sh.events.length && sh.events[ev].t <= t) {
+          var e = sh.events[ev++];
+          if (e.type === 'floor') {
+            SL.audio.sfx('thud');
+            if (!floors++) marks.appendChild(h('i.hp-land', { 'data-land': '', style: 'left:' + X(e.x) + 'px;top:' + FLOOR + 'px' })); // 처음 바닥에 닿은 자리
+          } else if (e.type === 'board') { SL.audio.sfx('thud'); shake(); }
+          else if (e.type === 'rim') { SL.audio.sfx('rim'); shake(); }
+          else if (e.type === 'score') {
+            SL.audio.sfx('swish'); rimEl.classList.add('hit'); shake();
+            var pp = ui.pos(rimEl); fx.burst(pp.x, pp.y, ['#fb923c', '#fde047', '#fff'], 18); // 「연출 줄이기」면 입자는 나오지 않는다
+          }
+        }
+        var q = P.hoopAt(sh, t, C.g);
+        place(X(q.x), Y(q.y), spin * Math.min(t, sh.tEnd));
+        if (t >= sh.tEnd) { finish(); return false; }
+      });
+    }
+    function finish() {
+      var sh = shot;
+      state = 'rest'; made.push(!!sh.scored);
+      if (sh.why === 'exit') ball.classList.add('gone');
+      var blocked = sh.vy > 0 && sh.segs[0].t1 < sh.tApex - 1e-9; // 최고점에 닿기 전에 부딪혔다
+      say(sh.scored ? '골인!' : (sh.why === 'exit' ? '실패 — 화면 밖으로 나갔습니다' : '실패'),
+        '처음 속력 ' + sh.v0.toFixed(2) + ' m/s, 각도 ' + sh.deg + '°, 최고 높이 ' + sh.apex.toFixed(2) + ' m' +
+        (blocked ? ' (부딪히지 않았다면)' : '') + ' · 바닥 기준, 던진 높이 ' + trimNum(C.launchY, 2) + ' m');
+      if (!sh.scored) SL.audio.sfx('next');
+      paintChips();
+      if (n < C.shots) { ui.later(function () { if (state === 'rest') { ready(); } }, 1000); return; }
+      state = 'end'; paintChips();
+      var cnt = made.filter(function (x) { return x; }).length;
+      done(cnt, false, made.map(function (x) { return x ? '○' : '×'; }).join(' '));
+    }
+    SL._hoop = { cfg: C, state: function () { return state; }, shot: function () { return shot; }, made: made, geo: function () { return geo; }, origin: { x: ox, y: oy }, floor: FLOOR }; // 자동 검사용
+    box.appendChild(field);
+    ready();
+    say('종이공을 잡고 뒤·아래로 당겼다 놓으세요', '팀당 ' + C.shots + '번 · 림을 위에서 아래로 통과하면 성공');
   };
 
   /* ───────── 도착 시각 예측 ───────── */

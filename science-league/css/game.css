@@ -530,6 +530,74 @@ span.a-exp { vertical-align: middle; }
 .g-pts { font-family: var(--fd); font-size: 56px; width: 220px; text-align: right; color: #fde047; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; white-space: nowrap; }
 .g-res-foot { display: flex; justify-content: flex-end; gap: 24px; align-items: center; height: 110px; }
 
+/* ── 새총 미니게임(병뚜껑 컬링 · 종이공 농구) — STAGE 04 판의 대지: 검은 현무암 판 · 용암빛 ── */
+.cl, .hp, .cl-rink { touch-action: none; }
+.cl { position: absolute; inset: 0; }
+.cl-rink { position: absolute; left: 100px; top: 2px; border-radius: 18px; border: 6px solid var(--ink); box-shadow: 0 0 0 5px #fb923c, 0 10px 0 5px rgba(0, 0, 0, .4);
+  background: linear-gradient(100deg, transparent 0 22%, rgba(255, 255, 255, .07) 23% 25%, transparent 26% 61%, rgba(255, 255, 255, .05) 62% 65%, transparent 66%), linear-gradient(#3a2530, #1c1118 55%, #2a1820); }
+.cl-tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(255, 255, 255, .12); pointer-events: none; }
+.cl-tick.major { background: rgba(255, 255, 255, .26); }
+.cl-tick.start { width: 6px; margin-left: -3px; background: repeating-linear-gradient(#fde047 0 14px, transparent 14px 28px); }
+.cl-tick em { position: absolute; left: 50%; bottom: -44px; transform: translateX(-50%); font-style: normal; font-size: 24px; white-space: nowrap; color: #fed7aa; }
+.cl-ring { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; border: 5px solid rgba(11, 8, 36, .8); transition: box-shadow .25s, filter .25s; }
+.cl-ring.r0 { background: #fde047; } .cl-ring.r1 { background: #fb923c; } .cl-ring.r2 { background: #b91c1c; }
+.cl-ring.hit { box-shadow: 0 0 0 6px #fff, 0 0 60px 14px #fde047; filter: brightness(1.35); }
+.cl-center { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ink); pointer-events: none; }
+.cl-goal { position: absolute; top: 10px; transform: translateX(-50%); font-family: var(--fu); font-weight: 400; font-size: 24px; white-space: nowrap; background: var(--ink); border: 3px solid #fb923c; border-radius: 12px; padding: 0 12px 2px; pointer-events: none; }
+.cl-svg, .hp-svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 2; }
+.sl-band { stroke: #fde047; stroke-width: 7; stroke-linecap: round; }
+.sl-guide { stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 4 16; }
+.sl-post { fill: #7c2d12; stroke: var(--ink); stroke-width: 4; }
+.sl-dot { fill: #fff; opacity: .85; }
+.cl-marks, .hp-marks { position: absolute; inset: 0; pointer-events: none; }
+.sl-ghost { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 3px dashed rgba(255, 255, 255, .6); }
+.cl-stop { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 4px solid #fff; background: rgba(11, 8, 36, .6); z-index: 1; }
+.cl-stop em { position: absolute; left: 50%; top: -34px; transform: translateX(-50%); font-style: normal; font-size: 20px; white-space: nowrap; background: var(--ink); border-radius: 8px; padding: 0 8px 1px; }
+.cl-cap { position: absolute; left: 0; top: 0; z-index: 3; border-radius: 50%; pointer-events: none; will-change: transform; box-sizing: border-box; border: 5px solid var(--ink);
+  background: repeating-conic-gradient(var(--c, #fb923c) 0 15deg, #fff 15deg 30deg); box-shadow: 0 6px 0 rgba(0, 0, 0, .45); transition: opacity .35s; }
+.cl-cap i { position: absolute; inset: 7px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff, var(--c, #fb923c) 55%); border: 3px solid var(--ink); }
+.cl-cap i::after { content: ''; position: absolute; left: 50%; top: 3px; width: 6px; height: 14px; margin-left: -3px; border-radius: 3px; background: var(--ink); } /* 도는 것이 보이게 하는 표시 */
+.cl-cap.pulled { box-shadow: 0 10px 0 rgba(0, 0, 0, .45), 0 0 26px #fde047; }
+.cl-cap.out { opacity: .25; }
+.sl-grab { position: absolute; z-index: 5; width: 136px; height: 136px; margin: -68px 0 0 -68px; border-radius: 50%; touch-action: none; cursor: grab; border: 4px dashed rgba(253, 224, 71, .75); animation: slGrab 1.2s ease-in-out infinite alternate; }
+@keyframes slGrab { to { transform: scale(1.1); border-color: rgba(255, 255, 255, .9); } }
+.sl-panel { position: absolute; left: 100px; right: 100px; top: 452px; height: 116px; display: flex; align-items: center; gap: 26px; }
+.sl-chips { display: flex; gap: 10px; flex: none; }
+.sl-chips i { min-width: 118px; height: 76px; padding: 0 12px; border-radius: 20px; border: 5px solid var(--ink); background: rgba(11, 8, 36, .75); font-style: normal; font-family: var(--fd); font-size: 32px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.sl-chips i small { font-family: var(--fu); font-size: 18px; color: #fed7aa; }
+.sl-chips i.cur { box-shadow: 0 0 0 4px #fde047; } .sl-chips i.on { background: #fde047; color: var(--ink); } .sl-chips i.on small { color: var(--ink); } .sl-chips i.out { background: #7f1d1d; }
+.sl-gauge { flex: none; width: 330px; } .sl-gauge small { display: block; font-size: 22px; color: #fed7aa; }
+.sl-bar { height: 34px; border-radius: 17px; border: 5px solid var(--ink); background: rgba(11, 8, 36, .8); overflow: hidden; }
+.sl-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #fde047, #fb923c 60%, #ef4444); }
+.sl-gauge.low .sl-bar i { background: #6b7280; } .sl-gauge.max .sl-bar { box-shadow: 0 0 0 4px #ef4444; }
+.sl-cap { flex: 1; min-width: 0; } .sl-cap b { display: block; font-family: var(--fd); font-weight: 400; font-size: 44px; line-height: 1.15; color: #fde047; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; white-space: nowrap; }
+.sl-cap span { display: block; font-family: var(--ft); font-weight: 700; font-size: 25px; line-height: 1.3; color: #fff; word-break: keep-all; text-shadow: 0 2px 0 var(--ink); } .sl-cap sub { font-size: .7em; }
+.hp { position: absolute; left: 0; top: 0; height: 568px; border-radius: 22px; background: linear-gradient(rgba(42, 14, 8, .55), rgba(92, 36, 16, .5) 86%, rgba(143, 74, 28, .6)); box-shadow: inset 0 0 0 5px rgba(251, 146, 60, .55); }
+.hp-floor { position: absolute; left: 0; right: 0; height: 8px; background: #fb923c; box-shadow: 0 8px 0 #7c2d12; }
+.hp-tick { position: absolute; width: 4px; height: 20px; margin-left: -2px; background: #fff; pointer-events: none; }
+.hp-tick em { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); font-style: normal; font-size: 22px; white-space: nowrap; color: #fed7aa; }
+.hp-hoop { position: absolute; left: 0; top: 0; width: 0; height: 0; transition: transform .6s cubic-bezier(.3, 1, .4, 1); }
+.hp-hoop i { position: absolute; }
+.hp-pole { width: 12px; background: #57534e; border: 4px solid var(--ink); box-sizing: border-box; }
+.hp-board { width: 10px; margin-left: -1px; background: #fff; border: 3px solid var(--ink); box-sizing: content-box; border-left-width: 0; box-shadow: 4px 0 0 #fb923c; }
+.hp-rim { left: 0; height: 8px; margin-top: -4px; border-radius: 4px; background: #ef4444; box-shadow: 0 0 0 3px var(--ink); transition: box-shadow .2s, background .2s; }
+.hp-rim.hit { background: #fde047; box-shadow: 0 0 0 3px var(--ink), 0 0 50px 16px #fde047; }
+.hp-net { left: 0; height: 70px; opacity: .55; background: repeating-linear-gradient(60deg, transparent 0 9px, #fff 9px 11px), repeating-linear-gradient(-60deg, transparent 0 9px, #fff 9px 11px); clip-path: polygon(0 0, 100% 0, 78% 100%, 22% 100%); }
+.hp-dist { position: absolute; transform: translateX(-50%); font-family: var(--fu); font-weight: 400; font-size: 24px; white-space: nowrap; background: var(--ink); border: 3px solid #fb923c; border-radius: 12px; padding: 0 12px 2px; }
+.hp-hoop.shake { animation: hpShake .35s ease-out; }
+@keyframes hpShake { 25% { margin-left: 6px; margin-top: 3px; } 50% { margin-left: -5px; } 75% { margin-left: 3px; margin-top: -2px; } }
+#stage.lowfx .hp-hoop.shake, #stage.lowfx .sl-grab { animation: none; }
+.hp-char { position: absolute; width: 150px; height: 190px; pointer-events: none; }
+.hp-ball { position: absolute; left: 0; top: 0; z-index: 3; border-radius: 46% 54% 50% 50% / 52% 46% 54% 48%; pointer-events: none; will-change: transform; box-sizing: border-box; border: 4px solid var(--ink); background: radial-gradient(circle at 34% 30%, #fff, #e7e5e4 60%, #a8a29e); transition: opacity .3s; }
+.hp-ball i { position: absolute; left: 22%; top: 30%; width: 50%; height: 0; border-top: 3px solid #78716c; transform: rotate(28deg); } /* 구김선: 도는 것이 보인다 */
+.hp-ball.gone { opacity: 0; }
+.hp-up { position: absolute; top: 4px; display: none; transform: translateX(-50%); font-style: normal; font-size: 30px; color: #fde047; z-index: 3; pointer-events: none; }
+.hp-land { position: absolute; width: 20px; height: 8px; margin: -2px 0 0 -10px; border-radius: 4px; background: #fff; }
+.hp-panel { left: auto; right: 24px; top: 16px; width: 600px; height: auto; flex-direction: column; align-items: stretch; gap: 10px; z-index: 1; pointer-events: none; }
+.hp-prow { display: flex; align-items: center; gap: 18px; }
+.hp-panel .sl-chips i { min-width: 58px; height: 58px; padding: 0; font-size: 30px; border-width: 4px; border-radius: 16px; }
+.hp-panel .sl-gauge { width: 210px; } .hp-panel .sl-cap b { font-size: 40px; white-space: normal; } .hp-panel .sl-cap span { font-size: 24px; }
+
 /* ── 스테이지 클리어 ── */
 .clear { position: absolute; left: 0; right: 0; top: 0; bottom: 168px; }
 .clear-title { text-align: center; padding-top: 16px; }

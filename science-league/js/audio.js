@@ -152,15 +152,23 @@
       seq.forEach(function (s) { tone(d, hz(s[0]), t + s[1], 0.32, 0.1, 'triangle'); tone(d, hz(s[0] + 12), t + s[1], 0.32, 0.05); });
       [60, 72, 76, 79, 84].forEach(function (n) { tone(d, hz(n), t + 1.25, 1.5, 0.075, 'triangle'); });
     },
+    /* 새총 미니게임(병뚜껑 컬링 · 종이공 농구) */
+    pluck: function (d, t) { tone(d, 196, t, 0.16, 0.1, 'triangle', 392); noise(d, t, 0.12, 0.03, 700, 1600); },
+    slide: function (d, t, dur) { dur = Math.min(6, Math.max(0.3, Number(dur) || 1.5)); noise(d, t, dur, 0.05, 1500, 320); noise(d, t, dur, 0.025, 420, 160, 'lowpass'); }, // dur: 미끄러지는 시간(초)
+    settle: function (d, t) { tone(d, 174, t, 0.14, 0.1, 'triangle', 130); bell(d, hz(60), t + 0.02, 0.06, 0.2); },
+    ring: function (d, t) { [79, 84, 91].forEach(function (n, i) { bell(d, hz(n), t + i * 0.07, 0.1, 0.3); }); },
+    thud: function (d, t) { tone(d, 150, t, 0.1, 0.09, 'triangle', 100); noise(d, t, 0.07, 0.03, 500, 0, 'lowpass'); },
+    rim: function (d, t) { tone(d, 520, t, 0.12, 0.06, 'triangle', 470); bell(d, hz(81), t, 0.04, 0.12); },
+    swish: function (d, t) { noise(d, t, 0.3, 0.07, 2400, 700); [76, 79, 84].forEach(function (n, i) { bell(d, hz(n), t + 0.1 + i * 0.07, 0.11, 0.26); }); },
     clear: function (d, t) { [67, 72, 76, 79, 84].forEach(function (n, i) { bell(d, hz(n), t + i * 0.1, 0.12, 0.3); }); }
   };
   /* 짧은 소리는 같은 크기라도 작게 들리므로 소리마다 보정한다(측정값 기준: 가장 큰 소리도 -16 dBFS 아래) */
-  var TRIM = { click: 1.9, type: 2.8, next: 2, tick: 3, tickHot: 2.1, timeup: 1.3, bad: 1.3, mark: 2.2, coin: 1.8, power: 1.5, whoosh: 2.8, crack: 2.5, step: 2.2, go: 1.25, drum: 0.75 };
-  A.sfx = function (name) {
+  var TRIM = { pluck: 1.6, slide: 2.2, settle: 1.8, thud: 2, rim: 2, click: 1.9, type: 2.8, next: 2, tick: 3, tickHot: 2.1, timeup: 1.3, bad: 1.3, mark: 2.2, coin: 1.8, power: 1.5, whoosh: 2.8, crack: 2.5, step: 2.2, go: 1.25, drum: 0.75 };
+  A.sfx = function (name, arg) {
     if (!A.ctx || A.ctx.state !== 'running' || A.muted || !SFX_LIST[name]) return;
     try {
       var g = A.ctx.createGain(); g.gain.value = TRIM[name] || 1; g.connect(A.sfxGain); // 소리마다 음량 보정
-      SFX_LIST[name](g, A.ctx.currentTime + 0.005);
+      SFX_LIST[name](g, A.ctx.currentTime + 0.005, arg);
       setTimeout(function () { try { g.disconnect(); } catch (e) { /* 무시 */ } }, 8000);
     } catch (e) { /* 소리 실패는 진행에 영향 없음 */ }
   };

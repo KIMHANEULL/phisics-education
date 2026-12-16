@@ -231,6 +231,7 @@
         if (!o) return;
         if (typeof o.on === 'boolean') m.on = o.on;
         if (m.type === 'quiz' && num(o.count)) m.count = Math.round(o.count);
+        if (m.mode && (o.mode === 'digital' || o.mode === 'real')) m.mode = o.mode; // 진행 방식(디지털/실물)
       });
     });
     return d;

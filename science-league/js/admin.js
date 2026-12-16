@@ -388,6 +388,15 @@
           var avail = bank.filter(function (q) { return q.enabled && q.stage === sid; }).length;
           row.appendChild(h('label', '문항 수 ', numInput(m.count, function (v) { m.count = v; }, { min: 0, max: 50, 'data-count': m.id }, m.name + ' 문항 수')));
           row.appendChild(h('span.tag' + (avail < m.count ? '.pen' : ''), '켜진 문제 ' + avail + '개' + (avail < m.count ? ' — 부족' : '')));
+        } else if (C.games[m.type].modes) {
+          // 진행 방식이 둘인 게임: 화면에서(디지털) / 교실에서 실물로
+          var md = h('select', { 'data-mode': m.id, 'aria-label': m.name + ' 진행 방식' },
+            h('option', { value: 'digital', selected: m.mode !== 'real' }, '디지털 — 전자칠판에서 당겨서 발사'),
+            h('option', { value: 'real', selected: m.mode === 'real' }, '실물 — 교실에서 하고 기록 입력'));
+          md.addEventListener('change', function () { m.mode = md.value === 'real' ? 'real' : 'digital'; save(); render(); });
+          row.appendChild(h('label', '진행 방식 ', md));
+          row.appendChild(h('span.tag', m.mode === 'real' ? '교실 실물 게임' : '디지털 미니게임'));
+          row.appendChild(h('span.help', '다음에 이 미션이 시작될 때부터 적용'));
         } else row.appendChild(h('span.tag', C.games[m.type].digital ? '디지털 미니게임' : '교실 실물 게임'));
         p.appendChild(row);
       });
@@ -496,7 +505,7 @@
         var dq = h('input', { type: 'checkbox', checked: !!r.dq }); dq.disabled = !!mini.applied;
         dq.addEventListener('change', function () { mutate(function (S2) { var cur = S2.cur.mini.results[t.id] || {}; E.miniSet(t.id, cur.v != null ? cur.v : null, dq.checked); }, sig); });
         mg.appendChild(h('div.row', h('label.l', t.name), inp, h('label', dq, ' 실격'),
-          B('기록 지움', function () { mutate(function (S2) { delete S2.cur.mini.results[t.id]; }, sig); }, 'sm', (mini.applied || (r.v == null && !r.dq)) ? { disabled: '' } : { 'data-mini-wipe': t.id })));
+          B('기록 지움', function () { mutate(function (S2) { delete S2.cur.mini.results[t.id]; }, sig); }, 'sm', (mini.applied || (r.v == null && !r.dq && !r.none)) ? { disabled: '' } : { 'data-mini-wipe': t.id })));
       });
       mg.appendChild(h('div.bar',
         B('게임 창을 결과 표로', function () { mutate(function (S2) { if (!S2.cur.mini.applied) S2.cur.mini.phase = 'result'; }, sig); }, '', mini.applied ? { disabled: '' } : { 'data-act': 'mini-result' }),

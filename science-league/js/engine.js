@@ -233,6 +233,9 @@
       var order = st.teams.slice().sort(function (a, b) { return a.score - b.score || a.id - b.id; }).map(function (t) { return t.id; });
       // round: 몇 번째 시도인지([다시 도전]마다 +1), pc: 이번 시도에 모든 팀이 함께 푸는 「도착 시각 예측」 문제 번호
       c.mini = { type: m.type, phase: 'card', turn: 0, order: order, results: {}, applied: null, round: 0, pc: null };
+      // 진행 방식(디지털/실물)이 있는 게임은 미션이 시작될 때의 설정을 적어 둔다(도중에 설정이 바뀌어도 이 판의 단위·순위 방향은 그대로)
+      var mode = E.missionMode(m.type, m.id);
+      if (mode) c.mini.mode = mode;
     }
     st.screen = 'mission';
     return true;
@@ -472,7 +475,24 @@
   };
 
   /* ── 미니게임 ── */
-  E.gameInfo = function (type) { return cfg().games[type]; };
+  /* 진행 방식이 둘인 게임(병뚜껑 컬링·종이공 농구)의 지금 설정: 'digital' | 'real'. 방식이 하나뿐인 게임은 null */
+  E.missionMode = function (type, id) {
+    var C = cfg(), g = C.games[type], found = null;
+    if (!g || !g.modes) return null;
+    Object.keys(C.missions).forEach(function (sid) {
+      C.missions[sid].forEach(function (m) { if (m.type === type && (!id || m.id === id) && g.modes[m.mode] && !found) found = m.mode; });
+    });
+    return found || (g.modes.digital ? 'digital' : Object.keys(g.modes)[0]);
+  };
+  /* 게임 설명 {name, unit, better, digital, rules}. 진행 방식이 둘인 게임은 지금 하는 판에 적어 둔 방식(없으면 설정값)의 것을 돌려준다 */
+  E.gameInfo = function (type, mode) {
+    var g = cfg().games[type];
+    if (!g || !g.modes) return g;
+    var st = S(), mini = st && st.cur && st.cur.mini;
+    if (!g.modes[mode]) mode = mini && mini.type === type && g.modes[mini.mode] ? mini.mode : E.missionMode(type);
+    var v = g.modes[mode];
+    return { name: g.name, unit: v.unit, better: v.better, digital: mode === 'digital', rules: v.rules, mode: mode };
+  };
   /* 기록 표 → 순위·배점. results[tid] = {v:숫자|null, dq:bool} */
   E.miniRanking = function (type, results) {
     var info = E.gameInfo(type), pts = cfg().miniPoints;
@@ -494,21 +514,22 @@
     rows.sort(function (a, b) { return (a.rank || 99) - (b.rank || 99) || a.tid - b.tid; });
     return rows;
   };
-  /* extra: {note: 화면에 덧붙일 설명, t: 「도착 시각 예측」에서 누른 시각} */
+  /* extra: {note: 화면에 덧붙일 설명, t: 「도착 시각 예측」에서 누른 시각, none: 도전은 끝났지만 기록이 없음(컬링에서 모두 아웃)} */
   E.miniSet = function (tid, v, dq, extra) {
     var mini = S().cur.mini, r = { v: v, dq: !!dq };
     if (extra && extra.note) r.note = String(extra.note);
     if (extra && typeof extra.t === 'number' && isFinite(extra.t)) r.t = extra.t;
+    if (extra && extra.none === true && v == null && !dq) r.none = true;
     mini.results[tid] = r;
   };
-  /* 기록도 실격도 없는 팀(점수 반영 전에 한 번 확인받는다) */
+  /* 기록도 실격도 없는 팀(점수 반영 전에 한 번 확인받는다). 도전을 마치고 무기록(none)인 팀은 묻지 않는다 */
   E.miniMissing = function () {
     var c = S().cur, mini = c && c.mini;
     if (!mini) return [];
     return S().teams.filter(function (t) {
       var r = mini.results[t.id] || {};
       var isNum = typeof r.v === 'number' || (typeof r.v === 'string' && r.v.trim() !== '');
-      return !r.dq && !(isNum && isFinite(Number(r.v)) && Number(r.v) >= 0);
+      return !r.dq && !r.none && !(isNum && isFinite(Number(r.v)) && Number(r.v) >= 0);
     }).map(function (t) { return t.id; });
   };
   /* 모든 팀이 처음부터 다시 도전: 새 시도이므로 「도착 시각 예측」 문제도 새로 뽑는다 */
