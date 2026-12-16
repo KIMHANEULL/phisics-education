@@ -111,7 +111,7 @@ img.char { width: 100%; height: 100%; object-fit: contain; display: block; point
 #cine { position: absolute; inset: 0; z-index: 96; background: #000; opacity: 0; transition: opacity .3s; }
 #cine.on { opacity: 1; } #cine.out { opacity: 0; pointer-events: none; }
 #cine video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
-#cine .cine-skip { position: absolute; right: 30px; top: 26px; min-height: 72px; min-width: 220px; font-size: 32px; opacity: .85; }
+#cine .cine-skip { position: absolute; right: 30px; bottom: 26px; min-height: 72px; min-width: 220px; font-size: 32px; opacity: .85; }
 #lockwarn { display: none; position: absolute; inset: 0; z-index: 99; background: rgba(4, 2, 18, .94); align-items: center; justify-content: center; }
 #lockwarn.show { display: flex; }
 .lw-box { width: 1240px; background: linear-gradient(#2c2687, #17124f); border: 6px solid var(--ink); border-radius: 36px; box-shadow: 0 0 0 5px var(--gold), 0 30px 60px rgba(0, 0, 0, .6); padding: 50px 64px; text-align: center; }
@@ -576,6 +576,8 @@ span.a-exp { vertical-align: middle; }
 .sl-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #fde047, #fb923c 60%, #ef4444); }
 .sl-gauge.low .sl-bar i { background: #6b7280; } .sl-gauge.max .sl-bar { box-shadow: 0 0 0 4px #ef4444; }
 .sl-cap { flex: 1; min-width: 0; } .sl-cap b { display: block; font-family: var(--fd); font-weight: 400; font-size: 44px; line-height: 1.15; color: #fde047; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; white-space: nowrap; }
+.sl-cap small { display: block; font-family: var(--ft); font-weight: 700; font-size: 19px; line-height: 1.25; color: #fed7aa; word-break: keep-all; text-shadow: 0 2px 0 var(--ink); } .sl-cap small:empty { display: none; }
+.cl .sl-cap b { font-size: 38px; line-height: 1.1; } .cl .sl-cap span { font-size: 21px; line-height: 1.25; } .cl .sl-gauge { width: 240px; }
 .sl-cap span { display: block; font-family: var(--ft); font-weight: 700; font-size: 25px; line-height: 1.3; color: #fff; word-break: keep-all; text-shadow: 0 2px 0 var(--ink); } .sl-cap sub { font-size: .7em; }
 .hp { position: absolute; left: 0; top: 0; height: 568px; border-radius: 22px; background: linear-gradient(rgba(42, 14, 8, .55), rgba(92, 36, 16, .5) 86%, rgba(143, 74, 28, .6)); box-shadow: inset 0 0 0 5px rgba(251, 146, 60, .55); }
 .hp-floor { position: absolute; left: 0; right: 0; height: 8px; background: #fb923c; box-shadow: 0 8px 0 #7c2d12; }
@@ -601,7 +603,7 @@ span.a-exp { vertical-align: middle; }
 .hp-panel { left: auto; right: 24px; top: 16px; width: 600px; height: auto; flex-direction: column; align-items: stretch; gap: 10px; z-index: 1; pointer-events: none; }
 .hp-prow { display: flex; align-items: center; gap: 18px; }
 .hp-panel .sl-chips i { min-width: 58px; height: 58px; padding: 0; font-size: 30px; border-width: 4px; border-radius: 16px; }
-.hp-panel .sl-gauge { width: 210px; } .hp-panel .sl-cap b { font-size: 40px; white-space: normal; } .hp-panel .sl-cap span { font-size: 24px; }
+.hp-panel .sl-gauge { width: 210px; } .hp-panel .sl-cap b { font-size: 40px; white-space: normal; } .hp-panel .sl-cap span { font-size: 23px; } .hp-panel .sl-cap small { margin-top: 4px; }
 
 /* ── 스테이지 클리어 ── */
 .clear { position: absolute; left: 0; right: 0; top: 0; bottom: 168px; }

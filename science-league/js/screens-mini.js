@@ -24,7 +24,9 @@
   function validCase(i) { return typeof i === 'number' && i >= 0 && i < P.PREDICT_CASES.length && Math.floor(i) === i; }
 
   SL.miniScreen = function (root) {
-    var S = SL.state, mini = S.cur.mini, info = E.gameInfo(mini.type), m = E.mission();
+    var S = SL.state, mini = S.cur.mini;
+    if (E.syncMiniMode()) SL.save(); // 카드가 떠 있는 동안 바뀐 진행 방식(디지털/실물)은 이번 판에 바로 적용
+    var info = E.gameInfo(mini.type), m = E.mission();
     if (mini.phase === 'card') {
       return SL.missionCard(root, {
         sub: info.digital ? '팀 대표가 차례로 전자칠판에서 도전!' : '교실에서 직접! 결과는 선생님이 입력',
@@ -32,6 +34,7 @@
         buttons: [ui.btn(info.digital ? '도전 시작 ▶' : '결과 입력 ▶', 'gold huge', function () {
           var now = SL.state.cur && SL.state.cur.mini;
           if (!now || now.phase !== 'card') return;
+          if (E.syncMiniMode()) return SL.commit(); // 방금 진행 방식이 바뀌었다: 바뀐 카드를 먼저 보여 준다
           now.phase = info.digital ? 'play' : 'result'; now.turn = 0;
           SL.audio.sfx('start'); SL.commit();
         }, { 'data-act': 'mission-start', 'data-primary': true })]
@@ -461,7 +464,7 @@
     var grab = h('div.sl-grab', { 'data-grab': '', style: 'left:' + ox + 'px;top:' + oy + 'px', 'aria-label': '병뚜껑: 잡고 뒤로 당겼다 놓기' });
     rink.appendChild(grab);
     var chips = h('div.sl-chips'), fill = h('i'), gauge = h('div.sl-gauge', h('small', '세기'), h('div.sl-bar', fill));
-    var line1 = h('b', ''), line2 = h('span', ''), cap2 = h('div.sl-cap', line1, line2);
+    var line1 = h('b', ''), line2 = h('span', ''), tip = h('small', { 'data-note': '' }, ''), cap2 = h('div.sl-cap', line1, line2, tip);
     function place(x, y, rot, pulled) {
       cap.style.transform = 'translate(' + (x - capR) + 'px,' + (y - capR) + 'px) rotate(' + rot.toFixed(1) + 'deg)';
       cap.classList.toggle('pulled', !!pulled);
@@ -491,6 +494,7 @@
       origin: function () { return { x: ox, y: oy }; },
       can: function () { return state === 'aim'; },
       onStart: function () {
+        tip.textContent = '';
         if (glow) { glow.classList.remove('hit'); glow = null; }
         say('놓으면 발사!', '뒤로 많이 당길수록 빠르게 출발합니다. 너무 조금 당기고 놓으면 취소.');
       },
@@ -532,7 +536,8 @@
       state = 'rest';
       place(q.x * K, q.y * K + oy, q.s * 150);
       recs.push(sh.out ? null : sh.missCm);
-      var learn = '처음 속력 ' + V0 + ' = ' + sh.v0.toFixed(2) + ' m/s, 감속 a = μg = ' + a + ' m/s², ';
+      var learn = '처음 속력 ' + V0 + ' = ' + sh.v0.toFixed(2) + ' m/s, 가속도의 크기 a = μg = ' + a + ' m/s² (운동 반대 방향), ';
+      tip.textContent = '실제 책상은 마찰이 더 커서 더 일찍 멈춰요 (이 게임은 μ = ' + trimNum(C.mu, 4) + ')';
       if (sh.out) {
         cap.classList.add('out'); SL.audio.sfx('foul');
         say('아웃! 판 밖으로 나갔습니다', learn + '멈출 때까지 필요한 거리 ' + V0 + '²/(2a) = ' + dTxt + ' m (판을 넘음)', true);
@@ -597,7 +602,7 @@
     var grab = h('div.sl-grab', { 'data-grab': '', style: 'left:' + ox + 'px;top:' + oy + 'px', 'aria-label': '종이공: 잡고 뒤·아래로 당겼다 놓기' });
     field.appendChild(grab);
     var chips = h('div.sl-chips'), fill = h('i'), gauge = h('div.sl-gauge', h('small', '세기'), h('div.sl-bar', fill));
-    var line1 = h('b', ''), line2 = h('span', ''), cap2 = h('div.sl-cap', line1, line2);
+    var line1 = h('b', ''), line2 = h('span', ''), tip = h('small', { 'data-note': '' }, ''), cap2 = h('div.sl-cap', line1, line2, tip);
     field.appendChild(h('div.sl-panel.hp-panel', h('div.hp-prow', chips, gauge), cap2));
     function place(x, y, rot) {
       ball.style.transform = 'translate(' + (x - R) + 'px,' + (y - R) + 'px) rotate(' + rot.toFixed(1) + 'deg)';
@@ -627,7 +632,7 @@
       surface: field, handle: grab, maxPx: C.pullMax * K,
       origin: function () { return { x: ox, y: oy }; },
       can: function () { return state === 'aim'; },
-      onStart: function () { say('놓으면 발사!', '뒤·아래로 많이 당길수록 빠르게 날아갑니다. 너무 조금 당기고 놓으면 취소.'); },
+      onStart: function () { tip.textContent = ''; say('놓으면 발사!', '뒤·아래로 많이 당길수록 빠르게 날아갑니다. 너무 조금 당기고 놓으면 취소.'); },
       onPull: function (p) {
         place(ox + p.dx, oy + p.dy, 0); bands(ox + p.dx, oy + p.dy, true);
         var okLen = p.len >= C.pullMin * K;
@@ -683,8 +688,9 @@
       if (sh.why === 'exit') ball.classList.add('gone');
       var blocked = sh.vy > 0 && sh.segs[0].t1 < sh.tApex - 1e-9; // 최고점에 닿기 전에 부딪혔다
       say(sh.scored ? '골인!' : (sh.why === 'exit' ? '실패 — 화면 밖으로 나갔습니다' : '실패'),
-        '처음 속력 ' + sh.v0.toFixed(2) + ' m/s, 각도 ' + sh.deg + '°, 최고 높이 ' + sh.apex.toFixed(2) + ' m' +
+        '처음 속력 ' + sh.v0.toFixed(2) + ' m/s, 던진 각(수평면과 이룬 각) ' + (sh.deg < 0 ? '−' + (-sh.deg) : sh.deg) + '°, 공 중심의 최고 높이 ' + sh.apex.toFixed(2) + ' m' +
         (blocked ? ' (부딪히지 않았다면)' : '') + ' · 바닥 기준, 던진 높이 ' + trimNum(C.launchY, 2) + ' m');
+      tip.textContent = '공기 저항을 무시한 이상적인 포물선이에요. 실제 종이공은 가벼워서 이보다 덜 날아가요';
       if (!sh.scored) SL.audio.sfx('next');
       paintChips();
       if (n < C.shots) { ui.later(function () { if (state === 'rest') { ready(); } }, 1000); return; }

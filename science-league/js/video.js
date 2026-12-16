@@ -6,11 +6,13 @@
  * - 재생 중: 게임 배경음악·효과음은 페이드아웃(SL.audio.hush), 영상 소리만. 게임이 「소리 꺼짐」이면 영상도 음소거.
  * - 건너뛰기: 오른쪽 위 버튼, Space / Enter / Esc. 시작 뒤 0.5초 안의 입력과 누르고 있는 키는 받지 않는다(앞 화면에서 넘어온 연타).
  *   받지 않은 입력이 이어지는 동안에는 계속 받지 않는다(마지막으로 무시한 입력 뒤 0.3초가 지나야 건너뛸 수 있다).
- *   끝난 뒤 0.4초 동안의 Space / Enter 도 삼키고, 삼킨 입력이 이어지면 그만큼 더 삼킨다(건너뛴 그 연타가 다음 화면의 버튼까지 누르지 않게). */
+ *   끝난 뒤 0.8초 동안은 Space / Enter 와 화면(#screen)의 클릭·탭을 모두 삼키고, 삼킨 입력이 이어지면 그만큼 더 삼킨다
+ *   (건너뛴 그 연타·두 번 탭이 다음 화면의 버튼이나 대화의 [건너뛰기]까지 누르지 않게).
+ *   영상의 [건너뛰기]는 오른쪽 아래에 둔다 — 대화 화면의 [건너뛰기](오른쪽 위)와 겹치지 않게. */
 (function () {
   var SL = window.SL, h = SL.h;
   var V = { active: false, kind: null };
-  var SKIP_AFTER = 500, SKIP_QUIET = 300, BLOCK_AFTER = 400, START_LIMIT = 5000;
+  var SKIP_AFTER = 500, SKIP_QUIET = 300, BLOCK_AFTER = 800, START_LIMIT = 5000;
   var cur = null, blockUntil = 0;
 
   /* 쓸 영상의 경로. 쓰지 않으면 '' */
@@ -97,6 +99,18 @@
       if (e.type === 'keydown') blockUntil = performance.now() + BLOCK_AFTER;
     }
   }
+  /* 방금 끝났다: 화면의 클릭·탭도 삼킨다(누를 때마다 막는 시간이 늘어난다). 교사 메뉴·모달은 막지 않는다 */
+  function onTap(e) {
+    if (V.active || performance.now() >= blockUntil) return;
+    var t = e.target;
+    if (!t || !t.closest || !t.closest('#screen')) return;
+    e.stopPropagation(); e.preventDefault();
+    if (e.type === 'pointerdown') blockUntil = performance.now() + BLOCK_AFTER;
+  }
+  ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'].forEach(function (ev) {
+    document.addEventListener(ev, onTap, { capture: true, passive: false });
+  });
+  V.blocking = function () { return !V.active && performance.now() < blockUntil; };
   document.addEventListener('keydown', onKey, true);
   document.addEventListener('keyup', onKey, true);
 

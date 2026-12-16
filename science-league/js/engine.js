@@ -484,12 +484,34 @@
     });
     return found || (g.modes.digital ? 'digital' : Object.keys(g.modes)[0]);
   };
+  /* 지금 하는 판의 기록 수(실격·무기록 포함) */
+  function miniCount(mini) { return mini && mini.results ? Object.keys(mini.results).length : 0; }
+  /* 미션 카드가 떠 있고 아직 기록이 없으면, 그 사이 바뀐 진행 방식 설정을 이번 판에 바로 적용한다.
+   * (카드에서 방식을 바꿨는데 이번 판은 예전 방식으로 진행되어 단위·순위 방향이 어긋나는 일을 막는다.) 바꿨으면 true */
+  E.syncMiniMode = function () {
+    var st = S(), c = st && st.cur, mini = c && c.mini, m = c && c.missions && c.missions[c.mIdx];
+    if (!mini || !m || !mini.mode || mini.phase !== 'card' || mini.applied || miniCount(mini)) return false;
+    var mode = E.missionMode(mini.type, m.id);
+    if (!mode || mode === mini.mode) return false;
+    mini.mode = mode;
+    return true;
+  };
+  /* 관리 화면 표시용: 지금 하는 판이 이 미션이고 설정과 다른 방식으로 굳어 있으면 그 방식, 아니면 null */
+  E.miniModeLocked = function (id) {
+    var st = S(), c = st && st.cur, mini = c && c.mini, m = c && c.missions && c.missions[c.mIdx];
+    if (!st || st.screen !== 'mission' || !mini || !m || m.id !== id || !cfg().games[mini.type] || !cfg().games[mini.type].modes) return null;
+    var now = E.gameInfo(mini.type).mode, next = E.missionMode(mini.type, id);
+    if (now === next) return null;
+    if (mini.mode && mini.phase === 'card' && !mini.applied && !miniCount(mini)) return null; // 곧 바로 적용된다
+    return now;
+  };
   /* 게임 설명 {name, unit, better, digital, rules}. 진행 방식이 둘인 게임은 지금 하는 판에 적어 둔 방식(없으면 설정값)의 것을 돌려준다 */
   E.gameInfo = function (type, mode) {
     var g = cfg().games[type];
     if (!g || !g.modes) return g;
     var st = S(), mini = st && st.cur && st.cur.mini;
-    if (!g.modes[mode]) mode = mini && mini.type === type && g.modes[mini.mode] ? mini.mode : E.missionMode(type);
+    // 지금 하는 판이 이 게임이면 그 판에 적어 둔 방식. 적힌 것이 없으면(진행 방식이 생기기 전에 저장된 판) 실물로 본다
+    if (!g.modes[mode]) mode = mini && mini.type === type ? (g.modes[mini.mode] ? mini.mode : 'real') : E.missionMode(type);
     var v = g.modes[mode];
     return { name: g.name, unit: v.unit, better: v.better, digital: mode === 'digital', rules: v.rules, mode: mode };
   };

@@ -396,10 +396,25 @@
           var md = h('select', { 'data-mode': m.id, 'aria-label': m.name + ' 진행 방식' },
             h('option', { value: 'digital', selected: m.mode !== 'real' }, '디지털 — 전자칠판에서 당겨서 발사'),
             h('option', { value: 'real', selected: m.mode === 'real' }, '실물 — 교실에서 하고 기록 입력'));
-          md.addEventListener('change', function () { m.mode = md.value === 'real' ? 'real' : 'digital'; save(); render(); });
+          md.addEventListener('change', function () {
+            m.mode = md.value === 'real' ? 'real' : 'digital'; save();
+            // 게임 창에 이 미션의 카드가 떠 있고 아직 기록이 없으면 이번 판에 바로 적용한다
+            var st = store.loadState();
+            if (st && st.teams.length) { SL.state = st; if (E.syncMiniMode()) store.saveState(st); }
+            render();
+          });
           row.appendChild(h('label', '진행 방식 ', md));
-          row.appendChild(h('span.tag', m.mode === 'real' ? '교실 실물 게임' : '디지털 미니게임'));
-          row.appendChild(h('span', { style: 'color:#5a5690;font-size:14px' }, '다음에 이 미션이 시작될 때부터 적용'));
+          var MODE_NAMES = { digital: '디지털', real: '실물' }, locked = null;
+          SL.state = store.loadState();
+          try { locked = SL.state && SL.state.teams.length ? E.miniModeLocked(m.id) : null; } catch (e) { locked = null; }
+          if (locked) {
+            // 이미 기록이 있는(또는 진행 중인) 판은 시작할 때의 방식 그대로: 헷갈리지 않게 나눠서 보여 준다
+            row.appendChild(h('span.tag.pen', { 'data-mode-tag': m.id }, '이번 판: ' + MODE_NAMES[locked] + ' / 다음 판부터: ' + MODE_NAMES[m.mode === 'real' ? 'real' : 'digital']));
+            row.appendChild(h('span', { style: 'color:#5a5690;font-size:14px' }, '지금 하는 판은 이미 시작되어 그 방식 그대로 진행합니다'));
+          } else {
+            row.appendChild(h('span.tag', { 'data-mode-tag': m.id }, m.mode === 'real' ? '교실 실물 게임' : '디지털 미니게임'));
+            row.appendChild(h('span', { style: 'color:#5a5690;font-size:14px' }, '미션 카드가 떠 있으면 바로, 아니면 다음에 이 미션이 시작될 때부터 적용'));
+          }
         } else row.appendChild(h('span.tag', C.games[m.type].digital ? '디지털 미니게임' : '교실 실물 게임'));
         p.appendChild(row);
       });
@@ -498,7 +513,7 @@
       mg.appendChild(h('p.help', info.name + ' — 단위: ' + info.unit + ' · ' + (info.better === 'low' ? '작을수록' : '클수록') + ' 높은 순위' + (mini.applied ? ' · 이미 점수에 반영됨' : '')));
       S.teams.forEach(function (t) {
         var r = mini.results[t.id] || {};
-        var inp = h('input', { type: 'number', step: 'any', min: 0, value: r.v != null ? r.v : '', 'data-mini': t.id, 'aria-label': t.name + ' 기록', 'data-k': 'mini|' + sig + '|' + t.id });
+        var inp = h('input', { type: 'number', step: 'any', min: 0, value: r.v != null ? r.v : '', 'data-mini': t.id, 'aria-label': t.name + ' 기록', 'data-k': 'mini|' + sig + '|' + t.id, placeholder: r.none && r.v == null && !r.dq ? '무기록' : '' });
         inp.disabled = !!mini.applied;
         bindCommit(inp, function () {
           var v = numVal(inp, t.name + ' 기록');
@@ -508,6 +523,7 @@
         var dq = h('input', { type: 'checkbox', checked: !!r.dq }); dq.disabled = !!mini.applied;
         dq.addEventListener('change', function () { mutate(function (S2) { var cur = S2.cur.mini.results[t.id] || {}; E.miniSet(t.id, cur.v != null ? cur.v : null, dq.checked); }, sig); });
         mg.appendChild(h('div.row', h('label.l', t.name), inp, h('label', dq, ' 실격'),
+          r.none && r.v == null && !r.dq ? h('span.tag', { 'data-mini-none': t.id }, '무기록' + (r.note ? ' — ' + r.note : '')) : null,
           B('기록 지움', function () { mutate(function (S2) { delete S2.cur.mini.results[t.id]; }, sig); }, 'sm', (mini.applied || (r.v == null && !r.dq && !r.none)) ? { disabled: '' } : { 'data-mini-wipe': t.id })));
       });
       mg.appendChild(h('div.bar',
