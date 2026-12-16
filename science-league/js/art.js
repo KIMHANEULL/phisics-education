@@ -7,11 +7,13 @@
   var art = {};
   var POSES = ['happy', 'surprised', 'sad', 'think', 'cheer', 'side', 'back'];
   var MOODS = POSES.concat(['idle', 'talk']);
-  var CORE_STATES = ['intact', 'cracked', 'shard', 'lit'];
+  var CORE_STATES = ['intact', 'cracked', 'shattered', 'shard', 'lit'];
   art.POSES = POSES;
 
   /* ── 그림 슬롯 읽기 ── */
-  var loaded = {}; // 경로 → true(읽힘) | false(실패). 아직 읽는 중이면 없음
+  var loaded = {}; // 경로 → true(읽힘) | false(실패) | null(읽는 중)
+  var dims = {};   // 경로 → [가로, 세로] (그림의 원래 픽셀 크기)
+  var missing = [], missT = null;
   function cfg() { var a = window.SL_ASSETS; return a && typeof a === 'object' ? a : {}; }
   function clean(p) {
     p = typeof p === 'string' ? p.trim() : '';
@@ -30,6 +32,9 @@
   /* 읽힌 그림의 경로(없으면 null) */
   art.get = function (group, key, sub) { var p = slot(group, key, sub); return p && loaded[p] === true ? p : null; };
   art.pose = function (charId, pose) { return art.get('poses', charId, pose); };
+  art.size = function (p) { return dims[p] || null; };
+  /* 아직 읽는 중인 그림이 있는가(그 사이에는 옛 그림을 잠깐 보여 주지 않고 비워 둔다) */
+  function pending(charId) { var p = slot('poses', charId, 'idle'); return !!p && loaded[p] === null; }
   art.story = function (key) { return key ? art.get('story', key) : null; };
   art.rot = function () {
     var r = (cfg().core || {}).rot, out = [];
@@ -40,8 +45,16 @@
     if (!p || p in loaded) return;
     var im = new Image();
     loaded[p] = null;
-    im.onload = function () { loaded[p] = true; later(); };
-    im.onerror = function () { loaded[p] = false; console.warn('[SCIENCE LEAGUE] 그림을 불러오지 못해 기본 그림을 씁니다: ' + p); };
+    im.onload = function () { loaded[p] = true; dims[p] = [im.naturalWidth || 1, im.naturalHeight || 1]; later(); };
+    im.onerror = function () {
+      // 못 읽은 그림은 기본 그림으로 돌아간다. 알림은 모아서 한 줄만 남긴다
+      loaded[p] = false; missing.push(p); later();
+      clearTimeout(missT);
+      missT = setTimeout(function () {
+        console.warn('[SCIENCE LEAGUE] 그림 ' + missing.length + '개를 불러오지 못해 기본 그림을 씁니다: ' + missing.slice(0, 4).join(', ') + (missing.length > 4 ? ' …' : ''));
+        missing = [];
+      }, 400);
+    };
     im.src = p;
   }
   var refreshT = null;
@@ -51,7 +64,7 @@
     var a = cfg();
     Object.keys(a.poses && typeof a.poses === 'object' ? a.poses : {}).forEach(function (id) {
       var o = a.poses[id];
-      if (o && typeof o === 'object') POSES.forEach(function (k) { preload(clean(o[k])); });
+      if (o && typeof o === 'object') ['idle'].concat(POSES).forEach(function (k) { preload(clean(o[k])); });
     });
     var c = a.core && typeof a.core === 'object' ? a.core : {};
     CORE_STATES.forEach(function (k) { preload(clean(c[k])); });
@@ -62,8 +75,11 @@
   /* 그림이 읽힌 뒤: 이미 화면에 있는 캐릭터·코어·배경을 새 그림으로 바꾼다(화면을 다시 그리지는 않는다) */
   art.refresh = function () {
     [].forEach.call(document.querySelectorAll('.rig'), function (el) {
-      setImg(el, srcOf(el.getAttribute('data-char'), el.getAttribute('data-pose')), true);
-      el.classList.toggle('has-art', !!art.pose(el.getAttribute('data-char'), el.getAttribute('data-pose')));
+      var id = el.getAttribute('data-char'), ps = el.getAttribute('data-pose');
+      fitRig(el, id);
+      setImg(el, srcOf(id, ps), true);
+      el.classList.toggle('has-art', !!art.pose(id, ps));
+      el.classList.toggle('wait', pending(id));
     });
     [].forEach.call(document.querySelectorAll('.corefx'), function (el) {
       var box = document.createElement('div');
@@ -72,6 +88,7 @@
     });
     gemStyle();
     if (SL.scenes && SL.scenes.refresh) SL.scenes.refresh();
+    [].forEach.call(document.querySelectorAll('.actor[data-id="arche"]'), function (a) { if (SL.scenes) a.innerHTML = SL.scenes.arche(); });
   };
 
   /* ── 캐릭터 리그 ──
@@ -79,9 +96,23 @@
    *   rig-sh   바닥 그림자(뛰어오르면 작고 옅어진다)     rig-tilt  몸을 살짝 트는 3D 기울임(±12° 안)
    *   rig-move 상황별 동작(점프·고개 숙임·흔들림…)       rig-body  숨쉬기 + 포즈가 바뀔 때의 스쿼시 */
   var chars = function () { return window.SL_STORY.characters; };
+  /* 포즈 그림 → 없으면 그 캐릭터의 기본 자세(poses.idle) → 그것도 없으면 원본 그림 */
   function srcOf(charId, pose) {
     var c = chars()[charId];
-    return (POSES.indexOf(pose) >= 0 && art.pose(charId, pose)) || (c ? c.img : '');
+    return (POSES.indexOf(pose) >= 0 && art.pose(charId, pose)) || art.pose(charId, 'idle') || (c ? c.img : '');
+  }
+  /* 포즈 세트가 있는 캐릭터: 기본 자세(idle)가 칸에 꼭 맞는 배율을 기준으로, 모든 포즈를 같은 배율로 그린다(포즈를 바꿔도 커졌다 작아지지 않게).
+   * 기준점은 발 밑(아래 가운데). 실제 크기 계산은 CSS(fx.css .rig.fit)가 --iw·--ih(기준 크기)와 --pw·--ph(그 그림의 크기)로 한다 */
+  function fitRig(el, charId) {
+    var idle = art.pose(charId, 'idle'), d = idle && dims[idle];
+    el.classList.toggle('fit', !!d);
+    if (d) { el.style.setProperty('--iw', d[0]); el.style.setProperty('--ih', d[1]); }
+  }
+  function sizeImg(img, src) {
+    var d = dims[src];
+    if (d) { img.style.setProperty('--pw', d[0]); img.style.setProperty('--ph', d[1]); }
+    else { img.style.removeProperty('--pw'); img.style.removeProperty('--ph'); }
+    img.classList.toggle('nat', !!d);
   }
   var seen = {}; // key → 마지막 포즈(화면을 다시 그려도 같은 포즈면 등장 동작을 되풀이하지 않는다)
   art.forget = function (prefix) { Object.keys(seen).forEach(function (k) { if (!prefix || k.indexOf(prefix) === 0) delete seen[k]; }); };
@@ -89,11 +120,14 @@
     var c = chars()[charId] || { img: '', name: '' };
     pose = MOODS.indexOf(pose) >= 0 ? pose : 'idle';
     var from = key && seen[key] ? seen[key] : (key ? 'idle' : pose);
-    var img = h('img.char', { src: srcOf(charId, from), alt: c.name, draggable: 'false' });
-    img.onerror = function () { if (c.img && img.getAttribute('src') !== c.img) img.src = c.img; };
+    var src0 = srcOf(charId, from), img = h('img.char', { src: src0, alt: c.name, draggable: 'false' });
+    img.onerror = function () { if (c.img && img.getAttribute('src') !== c.img) { img.src = c.img; sizeImg(img, c.img); } };
+    sizeImg(img, src0);
     var ids = Object.keys(chars()), n = Math.max(0, ids.indexOf(charId));
     var el = h('span.rig.quiet', { class: cls || '', 'data-char': charId, 'data-pose': from, style: '--ph:' + (-n * 0.9).toFixed(1) + 's' },
       h('i.rig-sh'), h('span.rig-tilt', h('span.rig-move', h('span.rig-body', img))));
+    fitRig(el, charId);
+    if (pending(charId)) el.classList.add('wait');
     if (art.pose(charId, from)) el.classList.add('has-art'); // 그 포즈의 그림이 따로 있다(옆모습은 진행 방향에 맞춰 뒤집는다)
     if (key) seen[key] = pose;
     if (from !== pose) art.setPose(el, pose);
@@ -106,11 +140,11 @@
     var cur = body.querySelector('img.char');
     if (!cur) return;
     cur.classList.remove('in');
-    if (cur.getAttribute('src') === src) return;
-    if (instant) { cur.src = src; return; }
+    if (cur.getAttribute('src') === src) { sizeImg(cur, src); return; }
+    if (instant) { cur.src = src; sizeImg(cur, src); return; }
     // 교차 페이드: 새 그림이 떠오르는 동안 앞 그림이 사라진다(0.2초)
     var next = cur.cloneNode(false);
-    next.className = 'char in'; next.src = src; next.onerror = cur.onerror;
+    next.className = 'char in'; next.src = src; next.onerror = cur.onerror; sizeImg(next, src);
     cur.classList.add('out');
     body.appendChild(next);
     setTimeout(function () { if (cur.parentNode) cur.remove(); next.classList.remove('in'); }, 230);
@@ -158,37 +192,50 @@
     return '<svg class="core-svg" viewBox="-40 -60 80 120" xmlns="http://www.w3.org/2000/svg"><polygon points="0,-46 22,-8 12,40 -14,34 -24,-6" fill="#67e8f9" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>' +
       '<polygon points="0,-46 22,-8 2,-2" fill="#fff" opacity=".7"/><polygon points="2,-2 22,-8 12,40" fill="#a855f7" opacity=".55"/></svg>';
   }
+  function shatteredSvg() {
+    var cols = ['#67e8f9', '#c084fc', '#f472b6', '#a3e635', '#fde047', '#fb923c', '#fff'], out = '', seed = 7;
+    function r() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+    for (var i = 0; i < 13; i++) {
+      var a = r() * Math.PI * 2, d = 30 + r() * 150, x = Math.cos(a) * d * 0.8, y = Math.sin(a) * d * 1.15, k = 0.5 + r() * 0.9;
+      out += '<g transform="translate(' + x.toFixed(0) + ',' + y.toFixed(0) + ') rotate(' + (r() * 360).toFixed(0) + ') scale(' + k.toFixed(2) + ')"><polygon points="0,-46 22,-8 12,40 -14,34 -24,-6" fill="' + cols[i % cols.length] + '" fill-opacity=".8" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><polygon points="0,-46 22,-8 2,-2" fill="#fff" opacity=".6"/></g>';
+    }
+    return '<svg class="core-svg" viewBox="-200 -250 400 500" xmlns="http://www.w3.org/2000/svg">' + out + '</svg>';
+  }
   function attr(s) { return SL.esc(s); }
   /* 코어 한 개의 HTML. state: intact | cracked | shard | lit. 그림이 있으면 그 그림, 없으면 기본 결정 */
   art.core = function (state, cls) {
     if (CORE_STATES.indexOf(state) < 0) state = 'intact';
     var pic = art.get('core', state), rot = (state === 'intact' || state === 'lit') ? art.rot() : [], inner;
     if (rot.length) {
-      inner = '<span class="core-rotset">' + rot.map(function (p, i) { return '<img class="core-img' + (i === 0 ? ' on' : '') + '" src="' + attr(p) + '" alt="" draggable="false">'; }).join('') + '</span>';
+      inner = '<span class="core-rotset">' + rot.map(function (p, i) { return '<img class="core-img' + (i === rotI % rot.length ? ' on' : '') + '" src="' + attr(p) + '" alt="" draggable="false">'; }).join('') + '</span>';
       startRot();
     } else if (pic) inner = '<img class="core-img on" src="' + attr(pic) + '" alt="" draggable="false">';
-    else inner = state === 'shard' ? shardSvg() : crystal(state);
+    else inner = state === 'shard' ? shardSvg() : state === 'shattered' ? shatteredSvg() : crystal(state);
     return '<div class="corefx st-' + state + (pic || rot.length ? ' has-img' : '') + (cls ? ' ' + attr(cls) : '') + '" data-core="' + state + '" data-cls="' + attr(cls || '') + '">' +
       '<i class="core-glow"></i><i class="core-ring"></i><div class="core-float"><div class="core-body">' + inner + '</div></div></div>';
   };
-  /* 회전 프레임: 그림을 순서대로 넘긴다(한 바퀴 = 프레임 수 × 0.22초) */
+  /* 회전 프레임: 프레임이 몇 장뿐이어도 끊겨 보이지 않게, 다음 그림이 앞 그림 위로 천천히 떠오르게(교차 페이드) 넘긴다.
+   * 한 장에 1.5초(떠오르는 데 1.1초). 떠오르는 동안 앞 그림은 그대로 있다가 다 떠오른 뒤에 사라진다 */
   var rotTimer = null, rotI = 0;
   function startRot() {
     if (rotTimer) return;
     rotTimer = setInterval(function () {
       var sets = document.querySelectorAll('.core-rotset');
-      if (!sets.length) return;
+      if (!sets.length || document.hidden) return;
       rotI++;
       [].forEach.call(sets, function (s) {
         var im = s.children, n = im.length;
-        for (var i = 0; i < n; i++) im[i].classList.toggle('on', i === rotI % n);
+        for (var i = 0; i < n; i++) {
+          im[i].classList.toggle('prev', i === (rotI - 1) % n);
+          im[i].classList.toggle('on', i === rotI % n);
+        }
       });
-    }, 220);
+    }, 1500);
   }
   /* 에너지 조각 아이콘(.gem): 그림이 있으면 그 그림으로 */
   function gemStyle() {
     var p = art.get('core', 'shard'), el = document.getElementById('sl-gem-style');
-    if (!p) { if (el) el.remove(); return; }
+    if (!p || art.gemPlain) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('style'); el.id = 'sl-gem-style'; document.head.appendChild(el); }
     el.textContent = '.gem{background:url("' + p.replace(/["\\\n]/g, '') + '") center/contain no-repeat !important;transform:none !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;width:.9em !important;height:.9em !important;vertical-align:-.08em !important}';
   }
