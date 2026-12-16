@@ -396,7 +396,7 @@
           md.addEventListener('change', function () { m.mode = md.value === 'real' ? 'real' : 'digital'; save(); render(); });
           row.appendChild(h('label', '진행 방식 ', md));
           row.appendChild(h('span.tag', m.mode === 'real' ? '교실 실물 게임' : '디지털 미니게임'));
-          row.appendChild(h('span.help', '다음에 이 미션이 시작될 때부터 적용'));
+          row.appendChild(h('span', { style: 'color:#5a5690;font-size:14px' }, '다음에 이 미션이 시작될 때부터 적용'));
         } else row.appendChild(h('span.tag', C.games[m.type].digital ? '디지털 미니게임' : '교실 실물 게임'));
         p.appendChild(row);
       });
