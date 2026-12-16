@@ -182,7 +182,10 @@
   /* 진행 상태 저장이 실패하면 사라지지 않는 경고를 띄운다(다음 저장이 성공하면 사라짐) */
   SL.store.onSaveResult = function (r) {
     var w = $('savewarn');
-    if (w) w.className = r.ok ? '' : 'show';
+    if (!w) return;
+    // 기본은 hidden 속성으로 숨겨 둔다(css 를 못 읽은 상태에서도 이 경고가 잘못 보이지 않게). 실제로 저장에 실패했을 때만 보인다
+    w.className = r.ok ? '' : 'show';
+    w.hidden = !!r.ok;
   };
   /* 지금의 화면·미션 위치(타이틀 포함) */
   SL.where = function () { return (SL.atTitle ? 'T|' : 'G|') + E.where(); };

@@ -4,6 +4,73 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>SCIENCE LEAGUE – 4개의 세계</title>
+<!-- 압축을 풀지 않고 zip 안에서 열었을 때(또는 css·js·data 파일을 하나도 못 읽었을 때) 큰 안내를 띄운다.
+     다른 파일을 못 읽는 상황에서도 보여야 하므로 스타일·스크립트를 모두 이 안에 둔다(외부 파일 없음). -->
+<script>
+(function () {
+  var PAGE = 'game';
+  var href = location.href;
+  try { href = decodeURIComponent(href); } catch (e) { /* 그대로 */ }
+  var p = href.replace(/\\/g, '/').toLowerCase();
+  /* zip 안의 파일을 더블클릭하면 Windows 가 그 파일 하나만 임시 폴더(AppData\Local\Temp\…zip…)에 풀어서 연다 */
+  var zipPath = p.indexOf('.zip') >= 0 || p.indexOf('/appdata/local/temp/') >= 0;
+  var shown = false;
+  /* 꼭 있어야 하는 것이 load 시점에 없으면 그 이름을 돌려준다.
+   * 문제 파일(data/questions.js)만 없는 것은 더미 문제로 열리게 되어 있으므로 여기서 막지 않는다. 그림(assets)도 보지 않는다. */
+  function missing() {
+    var w = window, S = w.SL || {}, out = [];
+    if (!w.SL_STORY || !w.SL_CONFIG) out.push('data 폴더');
+    var js = PAGE === 'admin' ? (S.h && S.store && S.engine && document.getElementById('main').firstChild) :
+      (S.h && S.store && S.physics && S.engine && S.audio && S.art && S.scenes && S.ui && S.video && S.logo && S.topbar && S.games && S.state);
+    if (!js) out.push('js 폴더');
+    var el = document.querySelector(PAGE === 'admin' ? 'body > header' : '#stage');
+    var pos = el ? getComputedStyle(el).position : '';
+    if (pos !== (PAGE === 'admin' ? 'sticky' : 'absolute')) out.push('css 폴더');
+    return out;
+  }
+  function T(tag, css, text) { var e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; return e; }
+  function show(lost) {
+    if (shown) return; shown = true;
+    var box = T('div', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483647;background:#0b0820;color:#fff;' +
+      'display:flex;align-items:center;justify-content:center;padding:4vh 4vw;box-sizing:border-box;overflow:auto;' +
+      'font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-weight:700;line-height:1.45;text-align:left;user-select:text;-webkit-user-select:text;word-break:keep-all');
+    box.id = 'sl-unzip';
+    box.setAttribute('role', 'alertdialog');
+    box.setAttribute('aria-label', '압축을 먼저 풀어 주세요 — zip 파일을 오른쪽 클릭 → [모두 압축 풀기] → 풀린 science-league 폴더 안의 index.html 을 여세요');
+    var card = T('div', 'max-width:1100px;width:100%;background:#17124f;border:6px solid #ffd23f;border-radius:28px;padding:5vh 4vw;box-sizing:border-box');
+    card.appendChild(T('div', 'font-size:clamp(34px,5.2vw,76px);color:#ffd23f;margin:0 0 3vh', '압축을 먼저 풀어 주세요'));
+    var ol = T('ol', 'font-size:clamp(20px,2.6vw,38px);margin:0 0 3vh;padding-left:1.4em');
+    ['zip 파일을 오른쪽 클릭', '[모두 압축 풀기]', '풀린 science-league 폴더 안의 ' + (PAGE === 'admin' ? 'admin.html' : 'index.html') + ' 을 여세요'].forEach(function (s) {
+      ol.appendChild(T('li', 'margin:.35em 0', s));
+    });
+    card.appendChild(ol);
+    var why = zipPath && !lost.length ? '주소에 zip 또는 임시 폴더(Temp)가 들어 있어 압축을 풀지 않고 연 것 같습니다. 이미 풀어 둔 폴더라면 아래 버튼으로 계속하세요.' :
+      zipPath ? 'zip 파일 안에서 바로 열면 Windows 가 이 파일 하나만 임시 폴더에 꺼내기 때문에 그림·글꼴·프로그램 파일을 찾지 못합니다.' :
+      '같은 폴더에 있어야 할 파일을 읽지 못했습니다(' + lost.join(', ') + '). science-league 폴더를 통째로 풀었는지 확인해 주세요.';
+    card.appendChild(T('p', 'font-size:clamp(15px,1.6vw,24px);font-weight:400;color:#d8d4ff;margin:0 0 1.2vh', why));
+    card.appendChild(T('p', 'font-size:clamp(15px,1.6vw,24px);font-weight:400;color:#d8d4ff;margin:0', PAGE === 'admin' ?
+      '게임 화면은 같은 폴더의 index.html 입니다.' : '교사용 관리 화면은 같은 폴더의 admin.html 입니다. 진행 상황이 저장되지 않는 문제가 아닙니다.'));
+    if (!lost.length) {
+      /* 경로 이름만 zip 처럼 보이고 파일은 모두 읽힌 경우(이미 압축을 푼 폴더 이름에 .zip 이 들어간 경우 등): 닫고 계속할 수 있다 */
+      var go = T('button', 'margin-top:3vh;font:inherit;font-size:clamp(15px,1.6vw,24px);padding:.5em 1.2em;border-radius:12px;border:3px solid #d8d4ff;background:transparent;color:#fff;cursor:pointer',
+        '이미 압축을 풀었다면: 이대로 계속하기');
+      go.type = 'button'; go.setAttribute('data-act', 'unzip-continue');
+      go.addEventListener('click', function () { box.parentNode.removeChild(box); shown = false; zipPath = false; });
+      card.appendChild(go);
+    }
+    box.appendChild(card);
+    document.body.appendChild(box);
+  }
+  /* 안내가 떠 있는 동안에는 아래 게임이 키보드(스페이스·엔터 등)로 넘어가지 않게 막는다 */
+  window.addEventListener('keydown', function (e) {
+    if (shown && !(e.target && e.target.getAttribute && e.target.getAttribute('data-act') === 'unzip-continue')) { e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
+  window.addEventListener('load', function () {
+    var lost = missing();
+    if (zipPath || lost.length) show(lost);
+  });
+})();
+</script>
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/game.css">
 <link rel="stylesheet" href="css/fx.css">
@@ -20,7 +87,7 @@
   <div id="teacher"></div>
   <div id="wipe"><i></i><i></i><i></i><i></i><i></i></div>
   <div id="toast" role="status"></div>
-  <div id="savewarn" role="alert">⚠ 진행 상황을 저장하지 못하고 있습니다 — 브라우저 저장 공간이 부족합니다. 지금 새로고침하면 진행이 사라질 수 있습니다. 관리 화면에서 그림이 큰 문제를 줄이거나 지워 주세요.</div>
+  <div id="savewarn" role="alert" hidden>⚠ 진행 상황을 저장하지 못하고 있습니다 — 브라우저 저장 공간이 부족합니다. 지금 새로고침하면 진행이 사라질 수 있습니다. 관리 화면에서 그림이 큰 문제를 줄이거나 지워 주세요.</div>
   <div id="lockwarn" role="alertdialog" aria-label="게임 창 중복"></div>
 </div>
 <noscript>이 게임은 자바스크립트가 필요합니다.</noscript>
