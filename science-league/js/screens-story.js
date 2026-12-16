@@ -28,7 +28,8 @@
     function paintSound() { soundBtn.innerHTML = SL.audio.muted ? '🔇 소리 꺼짐' : '🔊 소리 켜짐'; }
     paintSound();
     function newGame() {
-      SL.go(function () {
+      // 오프닝 영상이 있으면 프롤로그 앞에 재생한다(없으면 바로 프롤로그). [이어 하기]에서는 재생하지 않는다
+      SL.video.run('opening', function () {
         SL.resetGame(); SL.atTitle = false;
       });
     }

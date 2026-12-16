@@ -290,7 +290,7 @@
       stageEl.appendChild(h('div.ch-pic', ui.charImg(champ.char, '', 'cheer')));
       stageEl.appendChild(h('div.ch-name', champ.name));
       stageEl.appendChild(h('div.ch-sub', c.name + ' · “' + c.tagline + '”'));
-      stageEl.appendChild(ui.btn('엔딩 보기 ▶', 'gold huge ch-next', function () { if (SL.go(function () { E.toEnding(); })) fx.clear(); }, { 'data-act': 'to-ending', 'data-primary': true }));
+      stageEl.appendChild(ui.btn('엔딩 보기 ▶', 'gold huge ch-next', function () { if (SL.video.run('ending', function () { E.toEnding(); })) fx.clear(); }, { 'data-act': 'to-ending', 'data-primary': true }));
       fx.confetti(0);
       ui.onCleanup(fx.clear);
       if (first) { SL.audio.sfx('fanfare'); fx.flash('gold'); fx.burst(960, 480, [c.color, '#fff', '#fde047'], 60); }

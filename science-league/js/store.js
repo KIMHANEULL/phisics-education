@@ -221,6 +221,7 @@
     ['abilityUses', 'winsNeeded', 'magnetAmount', 'bonusAmount', 'stoneSeconds', 'finalItemPoints'].forEach(function (k) {
       if (num(c[k])) d[k] = c[k];
     });
+    if (typeof c.useVideo === 'boolean') d.useVideo = c.useVideo;
     if (d.winsNeeded < 1) d.winsNeeded = 1;
     if (Array.isArray(c.miniPoints)) d.miniPoints = d.miniPoints.map(function (v, i) { return num(c.miniPoints[i]) ? c.miniPoints[i] : v; });
     if (isObj(c.duelKinds)) Object.keys(d.duelKinds).forEach(function (k) { if (typeof c.duelKinds[k] === 'boolean') d.duelKinds[k] = c.duelKinds[k]; });

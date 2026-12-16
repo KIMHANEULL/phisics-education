@@ -46,6 +46,7 @@
     if (SL.store.readonly) return;
     SL.store.saveTick(SL.state.cur && SL.state.cur.q && SL.state.cur.q.cur); // 이어받는 창이 지금의 남은 시간에서 시작하게
     SL.store.readonly = true;
+    if (SL.video) SL.video.abort(); // 돌던 오프닝·엔딩 영상도 멈춘다
     ui.toggleTeacher(false); ui.closeModal(); ui.halt(); SL.audio.halt();
     lockBox(true);
   }

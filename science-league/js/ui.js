@@ -88,6 +88,7 @@
     }
   }
   SL.render = function () {
+    if (SL.video && SL.video.active) return; // 오프닝·엔딩 영상이 도는 동안은 그리지 않는다(끝나면 영상 쪽에서 다시 그린다)
     if (hold) {
       var keep = false;
       try { keep = !SL.atTitle && !!hold(); } catch (e) { keep = false; }

@@ -107,6 +107,11 @@ img.char { width: 100%; height: 100%; object-fit: contain; display: block; point
 .crash-btns .btn { font-size: 34px; }
 #savewarn { display: none; position: absolute; left: 0; right: 0; top: 0; z-index: 96; background: #b91c1c; color: #fff; font-family: var(--ft); font-weight: 700; font-size: 26px; line-height: 1.35; padding: 10px 120px 12px 30px; border-bottom: 5px solid var(--ink); }
 #savewarn.show { display: block; }
+/* 오프닝·엔딩 영상: 무대(1920×1080)에 꽉 차게, 남는 곳은 검게. 무대와 함께 확대/축소된다 */
+#cine { position: absolute; inset: 0; z-index: 96; background: #000; opacity: 0; transition: opacity .3s; }
+#cine.on { opacity: 1; } #cine.out { opacity: 0; pointer-events: none; }
+#cine video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+#cine .cine-skip { position: absolute; right: 30px; top: 26px; min-height: 72px; min-width: 220px; font-size: 32px; opacity: .85; }
 #lockwarn { display: none; position: absolute; inset: 0; z-index: 99; background: rgba(4, 2, 18, .94); align-items: center; justify-content: center; }
 #lockwarn.show { display: flex; }
 .lw-box { width: 1240px; background: linear-gradient(#2c2687, #17124f); border: 6px solid var(--ink); border-radius: 36px; box-shadow: 0 0 0 5px var(--gold), 0 30px 60px rgba(0, 0, 0, .6); padding: 50px 64px; text-align: center; }

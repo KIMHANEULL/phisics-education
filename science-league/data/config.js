@@ -9,6 +9,7 @@ window.SL_CONFIG = {
   bonusAmount: 50,                // 공명 칩 추가 조각
   stoneSeconds: 15,               // 시간의 모래가 늘리는 시간(초)
   finalItemPoints: 30,            // FINAL 입장 때 남은 아이템 1개를 바꿔 주는 조각(0이면 바꾸지 않음)
+  useVideo: true,                 // 오프닝·엔딩 영상 재생(영상 파일은 data/assets.js 의 video). false 면 재생하지 않는다
 
   /* 스테이지별 미션 목록. on:false 면 건너뛴다. quiz 는 count 문항. */
   missions: {

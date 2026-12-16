@@ -43,6 +43,11 @@
  *     restored 우승 발표 · 엔딩 첫 대사(코어가 되살아난 모습)
  *     ending   엔딩 둘째 대사부터 · 최종 결과(코어에 불이 붙어 빛이 퍼지는 모습)
  *
+ * ■ 영상(오프닝·엔딩) — MP4(H.264 + AAC), 가로 1920 × 세로 1080 권장. science-league/assets/video/ 폴더에 넣는다.
+ *     opening  타이틀에서 [새 게임]을 누르면 프롤로그 앞에 재생          ending  우승 발표 뒤 [엔딩 보기]를 누르면 엔딩 대화 앞에 재생
+ *   끝나면 저절로 다음 장면으로 넘어간다. 오른쪽 위 [건너뛰기] 또는 스페이스·엔터·Esc 로 건너뛸 수 있다.
+ *   경로를 비우거나('') 파일이 없거나 재생할 수 없으면 영상 없이 그대로 진행한다. 영상을 아예 끄려면 관리 화면 → [게임 설정] → 「오프닝 · 엔딩 영상」.
+ *
  * ■ 이 그림 파일들은 공개 저장소에 올리지 않는다(로컬에만 둔다). 그림이 없는 사본에서는 아래 경로를 읽지 못해 기본 그림으로 열린다.
  */
 window.SL_ASSETS = {
@@ -91,5 +96,9 @@ window.SL_ASSETS = {
     final: 'assets/story/arena.jpg',
     restored: 'assets/story/restored.jpg',  // 경기장 위에 코어가 되살아남
     ending: 'assets/story/ending.jpg'       // 코어가 점화돼 빛이 하늘로 퍼짐
+  },
+  video: {
+    opening: 'assets/video/opening.mp4',    // [새 게임] → 프롤로그 앞
+    ending: 'assets/video/ending.mp4'       // [엔딩 보기] → 엔딩 대화 앞
   }
 };

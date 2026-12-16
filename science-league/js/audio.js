@@ -67,7 +67,19 @@
     on = !!on;
     if (on === ducked) return;
     ducked = on;
-    if (A.bgmGain && A.ctx) { try { A.bgmGain.gain.setTargetAtTime(BGM * (ducked ? DUCK : 1), A.ctx.currentTime, 0.2); } catch (e) { /* 무시 */ } }
+    if (A.bgmGain && A.ctx && !A.hushed) { try { A.bgmGain.gain.setTargetAtTime(BGM * (ducked ? DUCK : 1), A.ctx.currentTime, 0.2); } catch (e) { /* 무시 */ } }
+  };
+  /* 영상 재생 중: 게임의 배경음악·효과음을 페이드아웃해 멈춰 둔다. 끝나면 원래 음량으로 */
+  A.hushed = false;
+  A.hush = function (on) {
+    on = !!on;
+    if (on === A.hushed) return;
+    A.hushed = on;
+    if (!A.ctx || !A.bgmGain) return;
+    try {
+      A.bgmGain.gain.setTargetAtTime(on ? 0 : BGM * (ducked ? DUCK : 1), A.ctx.currentTime, on ? 0.12 : 0.25);
+      A.sfxGain.gain.setTargetAtTime(on ? 0 : SFX, A.ctx.currentTime, 0.05);
+    } catch (e) { /* 무시 */ }
   };
 
   function hz(n) { return 440 * Math.pow(2, (n - 69) / 12); } // MIDI 번호 → 주파수
