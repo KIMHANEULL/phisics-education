@@ -325,7 +325,7 @@
     restored: Object.assign({}, LIT, { pic: 'restored', cam: 'in' }),
     ending: LIT,
     /* 타이틀 · 지도 · FINAL */
-    hub: { pic: 'title', keep: ['core', 'rays'], pc: [960, 452], sky: 'night', isl: 'lit', flow: 'on', core: 'intact', coreCls: 'mid', rings: 2, rays: true, cam: 'still', c: [960, 470], motes: ['spark', 20, 17], cls: 'hub', fore: false },
+    hub: { pic: 'title', keep: ['core', 'rays'], pc: [960, 428], sky: 'night', isl: 'lit', flow: 'on', core: 'intact', coreCls: 'mid', rings: 2, rays: true, cam: 'still', c: [960, 470], motes: ['spark', 20, 17], cls: 'hub', fore: false },
     map: { sky: 'dark', rings: 'dim', cam: 'still', c: [960, 470], motes: ['spark', 10, 17], fore: false },
     arena: { pic: 'final', keep: ['core'], pc: [960, 250], sky: 'arena', beams: true, core: 'shattered', coreCls: 'small', rings: 2, rays: true, cam: 'still', c: [960, 290], floor: true, motes: ['spark', 16, 17], cls: 'arena', fore: false },
     mend: { pic: 'restored', sky: 'night', isl: 'lit', flow: 'on', core: 'cracked', rings: 3, rays: true, cam: 'in', motes: ['spark', 22, 29] },

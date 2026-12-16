@@ -122,12 +122,12 @@
 /* ════════ 2. 코어(보석) ════════ */
 .core-pos { position: absolute; width: 340px; height: 500px; margin: -250px 0 0 -170px; pointer-events: none; }
 .core-pos.small { width: 190px; height: 230px; margin: -115px 0 0 -95px; }
-.core-pos.mid { width: 200px; height: 400px; margin: -200px 0 0 -100px; }
+.core-pos.mid { width: 150px; height: 300px; margin: -150px 0 0 -75px; }
 .corefx { position: absolute; inset: 0; }
 .core-glow { position: absolute; left: 50%; top: 50%; width: 560px; height: 560px; margin: -280px; border-radius: 50%;
   background: radial-gradient(circle, rgba(255, 255, 255, .9), rgba(103, 232, 249, .45) 38%, rgba(103, 232, 249, 0) 70%); animation: corePulse 2.8s ease-in-out infinite; }
 .core-pos.small .core-glow { width: 340px; height: 340px; margin: -170px; }
-.core-pos.mid .core-glow { width: 460px; height: 460px; margin: -230px; opacity: .8; }
+.core-pos.mid .core-glow { width: 380px; height: 380px; margin: -190px; }
 .has-img .core-img { filter: drop-shadow(0 0 22px rgba(165, 243, 252, .55)); }
 @keyframes corePulse { 0%, 100% { opacity: .5; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.07); } }
 .core-ring { display: none; position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px; border-radius: 50%; border: 6px solid rgba(255, 240, 180, .9); }

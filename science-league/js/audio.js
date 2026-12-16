@@ -213,9 +213,9 @@
   var THEMES = {
     /* 타이틀: 넓고 느린 서곡 */
     title: {
-      bpm: 76, beats: 4, key: 74, minor: false,
+      bpm: 76, beats: 4, key: 62, minor: false,
       sec: {
-        A: { ch: 'D A/C# Bm G D/F# G Em7 Asus4', mel: "3:2 5 1' | 7:2 5:2 | 6:2 1' 2' | 1':2 6 5 | 5:2 1' 3' | 2':1.5 1':.5 6:2 | 4:2 2 4 | 5:3 _" },
+        A: { ch: 'D A/C# Bm G D/F# G Em7 Asus4', mel: "3:2 5 1' | 7:2 5:2 | 6:2 1' 2' | 1':2 6 5 | 5:2 1' 3' | 1':1.5 2':.5 6:2 | 4:2 2 4 | 5:3 _" },
         B: { ch: 'Bm G D A Bm G Em7 A', mel: "3' 2' 1' 6 | 1':3 6 | 5 6 1' 3' | 2':3 _ | 3' 2' 1' 6 | 6:2 1' 6 | 4 5 6 1' | 2':2 7:2" }
       },
       arr: {
@@ -231,7 +231,7 @@
       bpm: 100, beats: 4, key: 67, minor: false,
       sec: {
         A: { ch: 'G D/F# Em C G/B C Am7 D', mel: "5:1.5 3:.5 1 3 | 2:1.5 7,:.5 5, 7, | 3:1.5 5:.5 6 5 | 6:2 4 3 | 1':1.5 7:.5 5 3 | 4:1.5 6:.5 1' 6 | 2' 1' 6 1' | 2':2 7 5" },
-        B: { ch: 'Em C G D Em C Am7 D', mel: "3' 3':.5 2':.5 3' 5' | 1':3 6 | 1' 1':.5 7:.5 1' 2' | 2':3 _ | 3' 3':.5 2':.5 3' 5' | 4':2 3' 1' | 2' 1' 6 1' | 7:2 2':2" }
+        B: { ch: 'Em C G D Em C Am7 D', mel: "3' 3':.5 2':.5 3' 5' | 1':3 6 | 1' 1':.5 7:.5 1' 2' | 2':3 _ | 3' 3':.5 2':.5 3' 5' | 4':2 1' 3' | 2' 1' 6 1' | 7:2 2':2" }
       },
       arr: {
         a1: { pad: 0.04, arp: 'wave', av: 0.055, bass: 'pizz', bv: 0.11, lead: 'flute', lv: 0.085 },
@@ -261,13 +261,13 @@
       bpm: 104, beats: 4, key: 69, minor: true,
       sec: {
         A: { ch: 'Am F C E Am F Dm E', mel: "1:.5 3:.5 5:.5 3:.5 1' _ | 6:.5 1':.5 3':.5 1':.5 6 _ | 5:.5 3:.5 5:.5 7:.5 5 _ | #7:.5 5:.5 2:.5 5:.5 #7 _ | 1':.5 5:.5 3:.5 5:.5 1' 3' | 1':.5 6:.5 3:.5 6:.5 1' _ | 4:.5 6:.5 1':.5 6:.5 4 2 | 5 #7 2' _" },
-        B: { ch: 'C G Am Em F C Dm E', mel: "5:2 3' 2' | 7:3 2' | 1':2 7 5 | 5:3 _ | 6:2 1' 3' | 3':2 2' 7 | 4:2 6 1' | 2':2 #7:2" }
+        B: { ch: 'C G Am Em F C Dm E', mel: "5:2 3' 2' | 7:3 2' | 1':2 5 3 | 5:3 _ | 6:2 1' 3' | 3':2 7 5 | 4:2 6 1' | 2':2 #7:2" }
       },
       arr: {
         a1: { pad: 0.04, arp: 'off', av: 0.05, bass: 'pizz', bv: 0.11, lead: 'bell', lv: 0.075 },
         a2: { pad: 0.045, arp: 'off', av: 0.05, bass: 'pizz', bv: 0.11, lead: 'bell', lv: 0.075, echo: true },
         b: { pad: 0.05, hi: 0.016, arp: 'wave', av: 0.045, bass: 'long', bv: 0.1, lead: 'flute', lv: 0.085 },
-        a3: { pad: 0.045, arp: 'tick', av: 0.04, bass: 'pizz', bv: 0.11, lead: 'both', lv: 0.07 }
+        a3: { pad: 0.045, hi: 0.016, arp: 'tick', av: 0.04, bass: 'pizz', bv: 0.11, timp: 'two', tv: 0.09, lead: 'bell', lv: 0.075, echo: true }
       },
       form: [['A', 'a1'], ['A', 'a2'], ['B', 'b'], ['A', 'a3']]
     },
@@ -276,7 +276,7 @@
       bpm: 100, beats: 4, key: 64, minor: true,
       sec: {
         A: { ch: 'Em D C D Em G Am B', mel: "1:2 5:2 | 4 2 7,:2 | 3:2 6 1' | 7:2 4:2 | 5:2 1':2 | 7 5 7:2 | 1':2 6 4 | 5:3 _" },
-        B: { ch: 'C D Em Em C D G B', mel: "6:1.5 1':.5 3':2 | 2':1.5 4':.5 2':2 | 3':2 2' 1' | 5:3 _ | 6:1.5 1':.5 3':2 | 4':2 2' 7 | 7:2 3' 5' | 5':2 2':2" }
+        B: { ch: 'C D Em Em C D G B', mel: "6:1.5 1':.5 3':2 | 2':1.5 4':.5 2':2 | 3':2 1' 5 | 5:3 _ | 6:1.5 1':.5 3':2 | 4':2 2' 7 | 7:2 3' 5' | 5':2 2':2" }
       },
       arr: {
         a1: { pad: 0.04, arp: 'tick', av: 0.05, bass: 'long', bv: 0.1, lead: 'flute', lv: 0.085 },
@@ -290,7 +290,7 @@
     earth: {
       bpm: 72, beats: 4, key: 62, minor: true,
       sec: {
-        A: { ch: 'Dm Bb F C Dm Bb Gm A', mel: "1:2 3 5 | 3:3 1 | 5:2 7 5 | 4:3 _ | 5:2 1' 6 | 1':2 6 3 | 4:2 6 4 | 5:3 _" },
+        A: { ch: 'Dm Bb F C Dm Bb Gm A', mel: "1:2 3 5 | 3:3 1 | 5:2 7 5 | 4:3 _ | 5:2 1' 5 | 1':2 6 3 | 4:2 6 4 | 5:3 _" },
         B: { ch: 'F C Dm Am Bb F Gm A', mel: "3':2 7 5 | 2':2 7 4 | 1':2 5 3 | 5:3 _ | 6:2 1' 3' | 5':2 3' 7 | 4':2 1' 6 | 5:2 #7:2" }
       },
       arr: {
@@ -318,10 +318,10 @@
     },
     /* 엔딩: 타이틀 선율이 한 음 높여 돌아온다(벅차게), 가운데는 새 가락 */
     ending: {
-      bpm: 84, beats: 4, key: 75, minor: false,
+      bpm: 84, beats: 4, key: 63, minor: false,
       sec: {
-        A: { ch: 'Eb Bb/D Cm Ab Eb/G Ab Fm7 Bbsus4', mel: "3:2 5 1' | 7:2 5:2 | 6:2 1' 2' | 1':2 6 5 | 5:2 1' 3' | 2':1.5 1':.5 6:2 | 4:2 2 4 | 5:3 _" },
-        B: { ch: 'Ab Bb Gm Cm Ab Bb Eb Bb', mel: "6:2 1' 3' | 2':3 7 | 7:2 5 7 | 1':3 _ | 6 1' 4':2 | 5':2 4' 2' | 3':2 5' 3' | 2':2 7:2" }
+        A: { ch: 'Eb Bb/D Cm Ab Eb/G Ab Fm7 Bbsus4', mel: "3:2 5 1' | 7:2 5:2 | 6:2 1' 2' | 1':2 6 5 | 5:2 1' 3' | 1':1.5 2':.5 6:2 | 4:2 2 4 | 5:3 _" },
+        B: { ch: 'Ab Bb Gm Cm Ab Bb Eb Bb', mel: "6:2 1' 3' | 2':3 7 | 7:2 5 7 | 1':3 _ | 6 1' 4':2 | 5':2 2' 7 | 3':2 5' 3' | 2':2 7:2" }
       },
       arr: {
         a1: { pad: 0.055, hi: 0.022, arp: 'wave', av: 0.05, bass: 'long', bv: 0.11, timp: 'two', tv: 0.13, lead: 'both', lv: 0.085 },
@@ -342,7 +342,7 @@
         a1: { pad: 0.055, arp: 'sparse', av: 0.045, bass: 'long', bv: 0.1, lead: 'bell', lv: 0.07 },
         a2: { pad: 0.055, hi: 0.018, arp: 'slow', av: 0.042, bass: 'long', bv: 0.1, lead: 'bell', lv: 0.07, echo: true },
         b: { pad: 0.06, hi: 0.02, arp: 'slow', av: 0.042, bass: 'long', bv: 0.11, lead: 'flute', lv: 0.075 },
-        a3: { pad: 0.06, hi: 0.02, arp: 'slow', av: 0.045, bass: 'long', bv: 0.11, timp: 'two', tv: 0.09, lead: 'both', lv: 0.065, echo: true }
+        a3: { pad: 0.06, hi: 0.02, arp: 'slow', av: 0.045, bass: 'long', bv: 0.11, timp: 'two', tv: 0.09, lead: 'bell', lv: 0.07, echo: true }
       },
       form: [['A', 'a1'], ['A', 'a2'], ['B', 'b'], ['A', 'a3']]
     }
