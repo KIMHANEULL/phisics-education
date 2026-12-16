@@ -267,14 +267,22 @@
   }
   function layer(cls, inner) { return '<div class="cut-l ' + cls + '">' + inner + '</div>'; }
   /* 컷 하나.
-   * o: {sky, isl: lit|dim|ghost|null, flow: on|cut|null, core: intact|cracked|lit|null, coreCls, rings, rays, cam, pic(story 키),
-   *     c:[x,y] 코어 자리, shards:{n,fly,dim}, floor(아레나 바닥), motes:[kind,n,seed], cls} */
+   * o: {sky, isl: lit|dim|ghost|null, flow: on|cut|null, core: intact|cracked|shattered|lit|null, coreCls, rings, rays, cam, c:[x,y] 코어 자리,
+   *     shards:{n,fly,dim}, floor·beams(아레나), motes:[kind,n,seed], cls,
+   *     pic: story 그림 키, pre: 깨지기 직전까지 보여 줄 그림 키, keep: 그림 위에도 얹을 것들 ['core','rays'], pc:[x,y] 그림 속 코어(빛) 자리, veil: 그림을 어둡게}
+   * story 그림이 있으면 그 그림이 배경이 되고(하늘·섬·줄기·고리는 그리지 않는다), 같은 카메라·입자·파편 연출을 그 위에 얹는다.
+   * 그림에 코어가 이미 그려져 있으므로 코어는 keep 에 'core' 가 있을 때만 겹쳐 그린다. */
   function cut(o) {
-    var C = o.c || [960, 400], low = SL.art.low, pic = SL.art.story(o.pic);
+    var low = SL.art.low, pic = SL.art.story(o.pic), keep = o.keep || [];
+    var C = (pic && o.pc) || o.c || [960, 400];
+    function on(what) { return !pic || keep.indexOf(what) >= 0; }
     var html = '<div class="cut cam-' + (o.cam || 'in') + (pic ? ' has-pic' : '') + (o.cls ? ' ' + o.cls : '') + '">';
-    html += layer('l-sky', svg(sky(o.sky || 'night')));
-    if (pic) html += layer('l-pic', '<i style="background-image:url(&quot;' + SL.esc(pic) + '&quot;)"></i>');
-    if (o.rays && !low) html += '<div class="cut-rays' + (o.rays === 'gold' ? ' gold' : '') + '" style="left:' + C[0] + 'px;top:' + C[1] + 'px"></div>';
+    if (pic) {
+      var pre = SL.art.story(o.pre);
+      html += layer('l-pic', '<i style="background-image:url(&quot;' + SL.esc(pic) + '&quot;)"></i>' + (pre ? '<i class="pre" style="background-image:url(&quot;' + SL.esc(pre) + '&quot;)"></i>' : '') +
+        '<b class="pic-shade' + (o.veil ? ' veil' : '') + '"></b>');
+    } else html += layer('l-sky', svg(sky(o.sky || 'night')));
+    if (o.rays && on('rays') && !low) html += '<div class="cut-rays' + (o.rays === 'gold' ? ' gold' : '') + '" style="left:' + C[0] + 'px;top:' + C[1] + 'px"></div>';
     var far = '', near = '', flows = '';
     if (o.isl && !pic) Object.keys(WORLD).forEach(function (k) {
       if (WORLD[k].far) far += island(k, o.isl); else near += island(k, o.isl);
@@ -288,33 +296,41 @@
     if (far) html += layer('l-far', svg(far));
     var mid = (o.floor && !pic ? '<ellipse cx="960" cy="930" rx="900" ry="150" fill="#1b1147" stroke="#67e8f9" stroke-width="6" opacity=".9"/><ellipse cx="960" cy="930" rx="640" ry="100" fill="none" stroke="#c084fc" stroke-width="5" stroke-dasharray="40 24"/>' : '') +
       flows + (o.rings && !pic ? rings(C, o.rings === 'dim', o.rings === 'dim' ? 3 : (o.rings === true ? 4 : o.rings)) : '');
-    html += layer('l-mid', (mid ? svg(mid) : '') +
-      (o.core && !(pic && !o.coreOnPic) ? '<div class="core-pos' + (o.coreCls ? ' ' + o.coreCls : '') + '" style="left:' + C[0] + 'px;top:' + C[1] + 'px">' + SL.art.core(o.core, o.coreCls || '') + '</div>' : ''));
+    var coreHtml = '';
+    if (o.core && on('core')) {
+      coreHtml = '<div class="core-pos' + (o.coreCls ? ' ' + o.coreCls : '') + '" style="left:' + C[0] + 'px;top:' + C[1] + 'px">' + SL.art.core(o.core, o.coreCls || '') + '</div>';
+      // 깨지는 순간: 금 간 코어가 사라지는 자리에 산산조각 난 모습이 터져 나온다
+      if (o.cls === 'shatter') coreHtml += '<div class="core-pos burst" style="left:' + C[0] + 'px;top:' + C[1] + 'px">' + SL.art.core('shattered', 'burst') + '</div>';
+    }
+    html += layer('l-mid', (mid ? svg(mid) : '') + coreHtml);
     if (near) html += layer('l-near', svg(near));
     if (!pic && o.fore !== false) html += layer('l-fore', svg('<path d="M-160,1120 V770 Q-40,690 50,790 Q110,860 190,900 Q260,950 300,1120Z" fill="#04030d" opacity=".92"/><path d="M2080,1120 V790 Q1960,700 1870,800 Q1810,870 1730,910 Q1660,960 1620,1120Z" fill="#04030d" opacity=".92"/>'));
-    if (o.shards && !(low && !o.shards.fly)) html += shards(C, o.shards.n, o.shards.fly, o.shards.dim);
+    if (o.shards && !(low && !o.shards.fly)) html += shards(C, pic && o.shards.np ? o.shards.np : o.shards.n, o.shards.fly, o.shards.dim);
     if (o.cls === 'shatter') html += '<i class="shat-wave" style="left:' + C[0] + 'px;top:' + C[1] + 'px"></i><i class="shat-flash" style="left:' + C[0] + 'px;top:' + C[1] + 'px"></i>';
     html += '</div>';
     if (o.motes) html += motes(o.motes[0], o.motes[1], o.motes[2]);
     return html;
   }
 
+  var LIT = { sky: 'lit', pic: 'ending', isl: 'lit', flow: 'on', core: 'lit', rings: 3, rays: 'gold', cam: 'rise', c: [960, 360], motes: ['spark', 26, 31], cls: 'lit' };
   var CUTS = {
-    /* 프롤로그 */
-    pro1: { sky: 'night', isl: 'lit', core: 'intact', rings: 3, rays: true, cam: 'in', motes: ['spark', 18, 17] },
-    pro2: { sky: 'night', isl: 'lit', flow: 'on', core: 'intact', rings: 3, rays: true, cam: 'pan', motes: ['spark', 22, 19] },
-    pro3: { sky: 'cold', isl: 'dim', flow: 'cut', core: 'cracked', rings: 'dim', cam: 'out', motes: ['dust', 12, 21] },
-    pro4: { sky: 'cold', isl: 'dim', core: 'cracked', cls: 'shatter', cam: 'hit', shards: { n: 24, fly: true } },
-    pro5: { sky: 'dark', isl: 'ghost', rings: 'dim', cam: 'drift', shards: { n: 24, dim: true }, motes: ['spark', 10, 17] },
-    pro6: { sky: 'dawn', isl: 'lit', rings: 'dim', rays: 'gold', cam: 'rise', c: [960, 1010], shards: { n: 14, dim: true }, motes: ['spark', 20, 23], cls: 'heroes' },
-    /* 타이틀 · 지도 · FINAL · 엔딩 */
-    hub: { sky: 'night', isl: 'lit', flow: 'on', core: 'cracked', coreCls: 'small', rings: 2, rays: true, cam: 'still', c: [960, 470], motes: ['spark', 20, 17], cls: 'hub', fore: false },
+    /* 프롤로그 (story.js 대사 줄의 bg) */
+    pro1: { pic: 'pro1', sky: 'night', isl: 'lit', core: 'intact', rings: 3, rays: true, cam: 'in', motes: ['spark', 18, 17] },
+    pro2: { pic: 'pro2', sky: 'night', isl: 'lit', flow: 'on', core: 'intact', rings: 3, rays: true, cam: 'pan', motes: ['spark', 22, 19] },
+    pro3: { pic: 'pro3', sky: 'cold', isl: 'dim', flow: 'cut', core: 'cracked', rings: 'dim', cam: 'out', motes: ['dust', 12, 21] },
+    pro4: { pic: 'pro4', pre: 'pro3', pc: [960, 380], sky: 'cold', isl: 'dim', core: 'cracked', cls: 'shatter', cam: 'hit', shards: { n: 24, np: 12, fly: true } },
+    pro5: { pic: 'pro5', veil: true, pc: [960, 520], sky: 'dark', isl: 'ghost', rings: 'dim', cam: 'drift', shards: { n: 24, np: 12, dim: true }, motes: ['spark', 10, 17] },
+    pro6: { pic: 'pro6', keep: ['rays'], pc: [960, 560], sky: 'dawn', isl: 'lit', rings: 'dim', rays: 'gold', cam: 'rise', c: [960, 1010], shards: { n: 14, np: 10, dim: true }, motes: ['spark', 20, 23], cls: 'heroes' },
+    /* 엔딩: 첫 줄(점화 직전)은 되살아난 코어, 그 뒤는 불이 붙은 코어 */
+    restored: Object.assign({}, LIT, { pic: 'restored', cam: 'in' }),
+    ending: LIT,
+    /* 타이틀 · 지도 · FINAL */
+    hub: { pic: 'title', keep: ['core', 'rays'], pc: [960, 452], sky: 'night', isl: 'lit', flow: 'on', core: 'intact', coreCls: 'mid', rings: 2, rays: true, cam: 'still', c: [960, 470], motes: ['spark', 20, 17], cls: 'hub', fore: false },
     map: { sky: 'dark', rings: 'dim', cam: 'still', c: [960, 470], motes: ['spark', 10, 17], fore: false },
-    arena: { sky: 'arena', pic: 'final', beams: true, core: 'cracked', coreCls: 'small', rings: 2, rays: true, cam: 'still', c: [960, 290], floor: true, motes: ['spark', 16, 17], cls: 'arena', fore: false },
-    mend: { sky: 'night', pic: 'final', isl: 'lit', flow: 'on', core: 'cracked', rings: 3, rays: true, cam: 'in', motes: ['spark', 22, 29] },
-    lit: { sky: 'lit', pic: 'ending', isl: 'lit', flow: 'on', core: 'lit', rings: 3, rays: 'gold', cam: 'rise', c: [960, 360], motes: ['spark', 26, 31], cls: 'lit' }
+    arena: { pic: 'final', keep: ['core'], pc: [960, 250], sky: 'arena', beams: true, core: 'shattered', coreCls: 'small', rings: 2, rays: true, cam: 'still', c: [960, 290], floor: true, motes: ['spark', 16, 17], cls: 'arena', fore: false },
+    mend: { pic: 'restored', sky: 'night', isl: 'lit', flow: 'on', core: 'cracked', rings: 3, rays: true, cam: 'in', motes: ['spark', 22, 29] },
+    lit: LIT
   };
-  Object.keys(CUTS).forEach(function (k) { if (/^pro\d$/.test(k)) CUTS[k].pic = k; });
 
   var MAKERS = {
     forest: forest, lab: lab, tower: tower, earth: earth,
@@ -356,6 +372,8 @@
 
   /* 진행자 아르케: 빛나는 결정 조각 아바타 (이미지 없음) */
   SC.arche = function () {
+    var pic = SL.art.get('core', 'shard'); // 조각 그림이 있으면 아르케(코어의 마지막 파편)도 그 그림으로
+    if (pic) return '<span class="arche-pic"><i class="ar-glow"></i><img src="' + SL.esc(pic) + '" alt="" draggable="false"></span>';
     return '<svg class="arche" viewBox="-150 -170 300 340" xmlns="http://www.w3.org/2000/svg">' +
       '<defs><linearGradient id="ar-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecfeff"/><stop offset=".45" stop-color="#67e8f9"/><stop offset="1" stop-color="#a855f7"/></linearGradient>' +
       '<radialGradient id="ar-h"><stop offset="0" stop-color="#a5f3fc" stop-opacity=".8"/><stop offset="1" stop-color="#a5f3fc" stop-opacity="0"/></radialGradient></defs>' +

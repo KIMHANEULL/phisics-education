@@ -310,7 +310,9 @@
     // 네 캐릭터가 다시 불이 붙은 코어를 바라보고 선다(뒷모습). 말하는 캐릭터만 돌아본다. 점화자가 가운데 쪽에 서도록 순서를 잡는다
     var cast = Object.keys(story.characters).filter(function (id) { return id !== champ.char; });
     cast.splice(1, 0, champ.char);
-    SL.dialog(root, end.lines, {
+    // 배경: 첫 대사(점화하는 순간)는 되살아난 코어, 그 뒤로는 불이 붙어 빛이 퍼지는 장면
+    var lines = end.lines.map(function (l, i) { return Object.assign({ scene: 'lit', bg: i === 0 ? 'restored' : 'ending' }, l); });
+    SL.dialog(root, lines, {
       cast: cast, rest: 'back', cls: 'end',
       start: S.dlg, title: 'ENDING — ' + end.title,
       onIndex: function (i) { S.dlg = i; SL.save(); },

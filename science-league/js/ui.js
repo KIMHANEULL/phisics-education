@@ -54,11 +54,11 @@
   SL.themeOf = function () {
     var S = SL.state, name = SL.screenName();
     if (name === 'title' || name === 'setup') return 'hub'; // 네 세계가 금 간 코어를 둘러싼 장면
-    if (name === 'prologue') return null; // 대화가 장면을 정한다
+    if (name === 'prologue' || name === 'ending') return null; // 대화가 장면을 정한다
     if (name === 'map') return 'dark';
     if (name === 'bracket' || name === 'match') return 'arena';
     if (name === 'reveal') return 'mend';
-    if (name === 'ending' || name === 'results') return 'lit';
+    if (name === 'results') return 'lit';
     var sid = S.cur ? S.cur.stageId : E.stageId();
     if (sid === 'final') return 'arena';
     return window.SL_STORY.stages[sid].theme;
