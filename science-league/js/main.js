@@ -28,6 +28,7 @@
     var take = SL.h('button.btn.gold.huge', { type: 'button', 'data-act': 'lock-take' }, '이 창에서 이어받기');
     var close = SL.h('button.btn.ghost', { type: 'button', 'data-act': 'lock-close' }, '이 창 닫기');
     take.addEventListener('click', function () {
+      SL.store.useClass(SL.store.cls.id); SL.classpick.paintTag(); // 물러나 있는 동안 반 이름·과목이 바뀌었을 수 있다
       var s = SL.store.loadState();
       if (!s) { s = E.newState(); s.rev = Math.max(0, SL.store.storedRev()); }
       SL.store.pauseTimer(s); // 먼저 창에서 돌던 문제 타이머는 새로고침 때처럼 일시정지로 이어받는다
@@ -143,19 +144,26 @@
       if (l && l.id !== myId) demote(); // 다른 창이 이어받았다
       return;
     }
-    if (SL.store.readonly) return;
     if (e.key === SL.store.CLASSES) {
-      // 관리 화면에서 반 이름·색·과목을 바꿨다: 이름표를 다시 칠하고, 과목이 바뀌었으면 그 과목의 은행을 쓴다
+      // 관리 화면에서 반 이름·색·과목을 바꿨다: 이름표를 다시 칠하고, 과목이 바뀌었으면 그 과목의 은행을 쓴다(물러난 창도 키·이름표는 맞춰 둔다)
       var bank0 = K.bank;
       SL.store.useClass(SL.store.cls.id); SL.classpick.paintTag();
+      if (SL.store.readonly) return;
       SL.classpick.refresh();
       if (K.bank !== bank0) SL.render();
       return;
     }
+    if (SL.store.readonly) return;
     if (e.key === K.state || e.key === null) {
-      var s = SL.store.loadState();
+      var s = SL.store.loadState(), cur = SL.state;
+      if (s && cur && s.rev === cur.rev && s.at === cur.at) return; // 같은 저장(가져오기를 되돌린 경우 등): 다시 그리지 않는다
       if (!s) { SL.state = E.newState(); SL.state.rev = Math.max(0, SL.store.storedRev()); SL.atTitle = true; SL.hud.reset(); }
-      else SL.state = s;
+      else {
+        // 이 창에서 돌던 그 타이머가 아니면(가져온 상태·다른 문제) 돌던 타이머는 일시정지로 받는다
+        var nq = s.cur && s.cur.q && s.cur.q.cur, oq = cur && cur.cur && cur.cur.q && cur.cur.q.cur;
+        if (nq && nq.phase === 'run' && !nq.paused && !(oq && oq.phase === 'run' && !oq.paused && oq.id === nq.id && oq.endsAt === nq.endsAt)) SL.store.pauseTimer(s, true);
+        SL.state = s;
+      }
       ui.closeModal();
       SL.render(); // 미니게임·맞대결이 달리는 중이면 그 판은 그대로 두고 점수판만 새로 그린다(ui.hold)
     } else if (e.key === K.bank || e.key === K.config) {
@@ -169,4 +177,5 @@
   SL.render();
   SL.classpick.paintTag();
   if (first.ask) SL.classpick.open(false);
+  if (SL.classpick.memWarn) ui.toast(SL.classpick.MEMWARN);
 })();

@@ -63,10 +63,45 @@
     Object.keys(KEY_NAMES).forEach(function (key) {
       var bak = null, raw = null;
       try { bak = localStorage.getItem(key + '.bak'); raw = localStorage.getItem(key); } catch (e) { /* 무시 */ }
-      if (bak != null) out.push({ key: key + '.bak', name: KEY_NAMES[key] + ' 백업', size: bak.length, kind: 'bak' });
+      if (bak != null) out.push({ key: key + '.bak', name: KEY_NAMES[key] + ' — 손상 백업', size: bak.length, kind: 'bak' });
       if (raw != null && kept[key] === raw) out.push({ key: key, name: KEY_NAMES[key] + ' (손상된 원문)', size: raw.length, kind: 'kept' });
+      [['.import.bak', '가져오기 전 상태', 'import'], ['.newgame.bak', '새 게임 전 진행', 'newgame']].forEach(function (x) {
+        var v = null;
+        try { v = localStorage.getItem(key + x[0]); } catch (e) { v = null; }
+        if (v != null) out.push({ key: key + x[0], base: key, name: KEY_NAMES[key] + ' — ' + x[1], size: v.length, kind: x[2], restorable: true });
+      });
     });
     return out;
+  };
+  /* 가져오기 전·새 게임 전 백업을 제자리로 되살린다(지금 값은 그 자리의 같은 종류 백업과 맞바꾼다) */
+  store.restoreLeftover = function (bakKey) {
+    var x = store.leftovers().filter(function (y) { return y.key === bakKey && y.restorable; })[0];
+    if (!x) return { ok: false, why: '되살릴 수 있는 백업이 아닙니다' };
+    var raw = localStorage.getItem(bakKey), v;
+    try { v = JSON.parse(raw); } catch (e) { return { ok: false, why: '백업이 손상되어 읽을 수 없습니다' }; }
+    var cur = localStorage.getItem(x.base);
+    if (/^sl\.state\./.test(x.base)) {
+      if (!(isObj(v) && v.v === 1 && Array.isArray(v.teams))) return { ok: false, why: '진행 상태 형식이 아닙니다' };
+      store.fixState(v);
+      var m = /"rev":(\d+)/.exec(cur || ''); v.rev = Math.max(num(v.rev) ? v.rev : 0, m ? Number(m[1]) : 0) + 1; // 열려 있는 게임 창이 받아들이게
+    }
+    try {
+      localStorage.setItem(x.base, JSON.stringify(v));
+      if (cur != null) localStorage.setItem(bakKey, cur); else localStorage.removeItem(bakKey);
+    } catch (e) {
+      try { if (cur == null) localStorage.removeItem(x.base); else localStorage.setItem(x.base, cur); localStorage.setItem(bakKey, raw); } catch (e2) { /* 무시 */ }
+      return { ok: false, why: '저장 공간이 부족합니다' };
+    }
+    delete kept[x.base]; delete fixedRaw[x.base]; cache.raw = undefined; cache.val = null;
+    return { ok: true };
+  };
+  /* 새 게임으로 덮어쓰기 직전: 진행 중이던 게임을 .newgame.bak 에 남긴다(같은 반의 예전 새 게임 백업은 덮어쓴다) */
+  store.backupBeforeNew = function () {
+    var raw = null;
+    try { raw = localStorage.getItem(K.state); } catch (e) { return { ok: true, none: true }; }
+    if (!raw) return { ok: true, none: true };
+    try { var v = JSON.parse(raw); if (!(isObj(v) && Array.isArray(v.teams) && v.teams.length)) return { ok: true, none: true }; } catch (e) { return { ok: true, none: true }; }
+    try { localStorage.setItem(K.state + '.newgame.bak', raw); return { ok: true }; } catch (e) { return { ok: false }; }
   };
   store.removeLeftover = function (key) {
     var ok = store.leftovers().some(function (x) { return x.key === key; });
@@ -100,6 +135,8 @@
   }
 
   /* ── 진행 상태 ── */
+  var LIMITS = { score: 1000000, ability: 10, items: 30 };
+  store.LIMITS = LIMITS;
   var SCREENS = ['prologue', 'setup', 'map', 'intro', 'mission', 'clear', 'bracket', 'match', 'reveal', 'ending', 'results'];
   /* 빠졌거나 모양이 틀린 필드를 기본값으로 채운다(화면이 그리다 죽지 않게).
    * fixes(배열)를 주면 무엇을 어떻게 고쳤는지 한 줄씩 담는다 — 조용히 바꾸지 않기 위해(loadState 가 알림으로 보여 준다). */
@@ -107,14 +144,15 @@
     var E = SL.engine, d = E.newState(), story = window.SL_STORY;
     function note(msg) { if (fixes) fixes.push(msg); }
     /* 0 이상의 수로 읽는다. 숫자 글자("250")는 살리고, 읽을 수 없으면 def 로 */
-    function count(v, label, def) {
-      if (num(v)) return Math.round(v);
-      if (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)) && Number(v) >= 0) {
+    function count(v, label, def, max) {
+      var out;
+      if (num(v)) out = Math.round(v);
+      else if (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)) && Number(v) >= 0) {
         note(label + ': 글자로 저장된 "' + v.trim().slice(0, 12) + '" 을 숫자로 읽음');
-        return Math.round(Number(v));
-      }
-      note(label + ': 읽을 수 없는 값 → ' + def);
-      return def;
+        out = Math.round(Number(v));
+      } else { note(label + ': 읽을 수 없는 값 → ' + def); return def; }
+      if (max != null && out > max) { note(label + ': 너무 큰 값 ' + String(v).slice(0, 14) + ' → ' + max); out = max; }
+      return out;
     }
     Object.keys(d).forEach(function (k) {
       var a = d[k], b = s[k];
@@ -128,16 +166,21 @@
       if (typeof t.id !== 'number') { t.id = i; note((i + 1) + '번째 팀 번호: 다시 매김'); }
       if (t.name != null && typeof t.name !== 'string') note((i + 1) + '번째 팀 이름: 글자로 바꿈');
       t.name = String(t.name == null || t.name === '' ? (i + 1) + '팀' : t.name).slice(0, 8);
-      t.score = count(t.score, t.name + ' 조각(점수)', 0);
-      t.abilityLeft = count(t.abilityLeft, t.name + ' 능력 횟수', 0);
+      t.score = count(t.score, t.name + ' 조각(점수)', 0, LIMITS.score);
+      t.abilityLeft = count(t.abilityLeft, t.name + ' 능력 횟수', 0, LIMITS.ability);
       if (!Array.isArray(t.items)) { note(t.name + ' 아이템: 읽을 수 없어 비움'); t.items = []; }
       else {
         var nItems = t.items.length;
         t.items = t.items.filter(function (x) { return E.ITEM_IDS.indexOf(x) >= 0; });
         if (t.items.length !== nItems) note(t.name + ' 아이템 ' + (nItems - t.items.length) + '개: 알 수 없는 종류라 뺌');
+        if (t.items.length > LIMITS.items) { note(t.name + ' 아이템: ' + t.items.length + '개는 너무 많아 ' + LIMITS.items + '개로'); t.items = t.items.slice(0, LIMITS.items); }
       }
     });
-    s.undo = s.undo.filter(function (u) { return isObj(u) && (Array.isArray(u.teams) || isObj(u.full)); });
+    var ids = s.teams.map(function (t) { return t.id; });
+    if (ids.some(function (id, i) { return ids.indexOf(id) !== i; })) { s.teams.forEach(function (t, i) { t.id = i; }); ids = s.teams.map(function (t) { return t.id; }); note('팀 번호가 겹쳐 다시 매김'); }
+    if (!(num(s.dlg) && s.dlg <= 999 && Math.round(s.dlg) === s.dlg)) { if (s.dlg !== 0) note('대화 위치: 처음으로'); s.dlg = 0; }
+    s.undo = s.undo.filter(function (u) { return isObj(u) && (Array.isArray(u.teams) || isObj(u.full)); }).slice(-12);
+    s.undo.forEach(function (u) { u.label = String(u.label == null ? '' : u.label).slice(0, 40); }); // 되돌린 뒤의 상태는 E.undo 가 다시 fixState 한다
     s.usedQ = s.usedQ.filter(function (x) { return typeof x === 'string'; });
     if (!E.ORDER[s.stageIdx]) { s.stageIdx = 0; note('스테이지 위치: 처음으로'); }
     if (typeof s.mapFrom !== 'number') s.mapFrom = s.stageIdx;
@@ -158,11 +201,27 @@
     if (s.screen === 'mission' && !(c && c.missions[c.mIdx] && (c.q || c.mini))) { s.cur = null; toScreen('map', '미션 정보 없음'); }
     if (s.screen === 'clear' && !(c && c.clear)) { s.cur = null; toScreen('map', '클리어 정보 없음'); }
     // 토너먼트
-    var f = s.final;
-    if (f && !(isObj(f.matches) && Array.isArray(f.order) && Array.isArray(f.seeds) && f.order.every(function (id) {
-      var m = f.matches[id]; return isObj(m) && Array.isArray(m.wins) && Array.isArray(m.log);
-    }))) { f = s.final = null; note('토너먼트 대진·결과: 읽을 수 없어 지움'); }
+    var f = s.final, nT = Math.min(4, s.teams.length);
+    var wantOrder = nT >= 4 ? ['sf1', 'sf2', 'third', 'final'] : nT === 3 ? ['sf1', 'final'] : ['final'];
+    function teamOrNull(x) { return x === null || ids.indexOf(x) >= 0; }
+    if (f && !(isObj(f.matches) && Array.isArray(f.order) && Array.isArray(f.seeds) && nT >= 2 && f.n === nT &&
+      f.order.join() === wantOrder.join() && f.seeds.length === nT && f.seeds.every(function (x) { return ids.indexOf(x) >= 0; }) &&
+      f.order.every(function (id) {
+        var m = f.matches[id]; return isObj(m) && Array.isArray(m.wins) && m.wins.length === 2 && Array.isArray(m.log) && teamOrNull(m.a) && teamOrNull(m.b);
+      }))) { f = s.final = null; note('토너먼트 대진·결과: 읽을 수 없어 지움'); }
     if (f) {
+      Object.keys(f.matches).forEach(function (id) { if (f.order.indexOf(id) < 0) delete f.matches[id]; });
+      f.order.forEach(function (id) {
+        var m = f.matches[id];
+        m.id = id; m.name = E.matchName(id, nT); // 경기 이름은 파일에서 읽지 않고 늘 정해진 이름으로
+        m.wins = m.wins.map(function (w) { return num(w) ? Math.min(9, Math.round(w)) : 0; });
+        if (m.winner != null && m.winner !== m.a && m.winner !== m.b) { m.winner = null; note(m.name + ' 승자: 맞지 않아 지움'); }
+        if (m.winner === undefined) m.winner = null;
+        m.manual = !!m.manual;
+        if (m.log.length > 50) m.log = m.log.slice(-50);
+      });
+      if (f.ranking != null && !(Array.isArray(f.ranking) && f.ranking.every(function (x) { return ids.indexOf(x) >= 0; }))) f.ranking = null;
+      if (f.cur != null && f.order.indexOf(f.cur) < 0) { f.cur = null; f.round = null; }
       if (f.cur && !(f.matches[f.cur] && isObj(f.round))) { f.cur = null; f.round = null; }
       if (s.screen === 'match' && !f.cur) toScreen('bracket', '경기 정보 없음');
       if ((s.screen === 'reveal' || s.screen === 'ending' || s.screen === 'results') && !Array.isArray(f.ranking)) toScreen('bracket', '순위 정보 없음');
@@ -197,9 +256,11 @@
     if (store.readonly) return { ok: false, readonly: true };
     // 다른 창(관리 화면)이 그 사이 더 새로운 상태를 저장했으면 덮어쓰지 않는다
     if (!(opts && opts.force) && store.storedRev() > (s.rev || 0)) return { ok: false, stale: true };
+    var rev0 = s.rev, at0 = s.at;
     s.rev = Math.max(s.rev || 0, store.storedRev()) + 1;
     s.at = Date.now();
     var r = write(K.state, s);
+    if (!r.ok) { s.rev = rev0; s.at = at0; } // 저장하지 못했으면 번호도 그대로(다음 저장이 "낡은 것"이 되지 않게)
     if (store.onSaveResult) store.onSaveResult(r);
     return r;
   };
@@ -213,22 +274,53 @@
     try { localStorage.setItem(K.tick, JSON.stringify({ id: qc.id, endsAt: qc.endsAt, left: Math.max(0, Math.round(left)) })); } catch (e) { /* 다음 번에 다시 */ }
   };
   /* 돌고 있던 타이머를 "마지막으로 적어 둔 남은 시간"에서 일시정지로 바꾼다(열 때·이어받을 때) */
-  store.pauseTimer = function (s) {
+  /* noTick: 다른 컴퓨터에서 가져온 상태처럼 이 컴퓨터의 타이머 기록과 상관없을 때(저장 시각 s.at 기준으로만) */
+  store.pauseTimer = function (s, noTick) {
     var qc = s && s.cur && s.cur.q && s.cur.q.cur;
-    if (!qc || qc.phase !== 'run' || qc.paused) return;
-    var left = Math.max(0, qc.endsAt - (s.at || Date.now())), t = null;
-    try { t = JSON.parse(localStorage.getItem(K.tick) || 'null'); } catch (e) { t = null; }
+    if (!qc || qc.phase !== 'run' || qc.paused) return false;
+    var left = Math.max(0, (num(qc.endsAt) ? qc.endsAt : 0) - (num(s.at) && s.at > 0 ? s.at : Date.now())), t = null;
+    if (!noTick) { try { t = JSON.parse(localStorage.getItem(K.tick) || 'null'); } catch (e) { t = null; } }
     if (isObj(t) && t.id === qc.id && t.endsAt === qc.endsAt && num(t.left)) left = Math.min(left, t.left);
-    qc.paused = true; qc.left = left;
+    qc.paused = true; qc.left = Math.min(left, 3600 * 1000);
+    return true;
   };
 
   /* ── 설정 ── */
   store.defaultConfig = function () { return SL.clone(window.SL_CONFIG); };
   /* 저장된 값은 기본값 위에 "타입이 맞는 것만" 얹는다. 미션은 id 기준으로 합친다(config.js 에 미션이 늘어도 보인다) */
+  var CFG_LIMITS = { abilityUses: [0, 10], winsNeeded: [1, 5], magnetAmount: [0, 1000], bonusAmount: [0, 1000], stoneSeconds: [0, 120], finalItemPoints: [0, 1000] };
+  var CFG_NAMES = { abilityUses: '팀당 능력 횟수', winsNeeded: '토너먼트 선승 수', magnetAmount: '에너지 자석 조각', bonusAmount: '공명 칩 조각', stoneSeconds: '시간의 모래(초)', finalItemPoints: '아이템 환산 조각' };
+  store.CFG_LIMITS = CFG_LIMITS;
+  /* 설정의 숫자를 범위 안으로(가져온 파일·손으로 고친 저장값). 들어 있는 키만 고친 사본을 돌려주고, 고친 것은 fixes 에 적는다 */
+  store.cleanConfig = function (c, fixes) {
+    var o = SL.clone(c);
+    function note(m) { if (fixes) fixes.push(m); }
+    Object.keys(CFG_LIMITS).forEach(function (k) {
+      if (o[k] === undefined) return;
+      var lim = CFG_LIMITS[k];
+      if (!num(o[k], -Infinity)) { note(CFG_NAMES[k] + ': 숫자가 아니라 기본값으로'); delete o[k]; return; }
+      var v = Math.round(SL.clamp(o[k], lim[0], lim[1]));
+      if (v !== o[k]) { note(CFG_NAMES[k] + ': ' + String(o[k]).slice(0, 14) + ' → ' + v + ' (' + lim[0] + '~' + lim[1] + ')'); o[k] = v; }
+    });
+    if (Array.isArray(o.miniPoints)) o.miniPoints = o.miniPoints.slice(0, 8).map(function (v, i) {
+      if (!num(v)) return v;
+      var w = Math.round(SL.clamp(v, 0, 10000));
+      if (w !== v) note('미니게임 ' + (i + 1) + '위 조각: ' + String(v).slice(0, 14) + ' → ' + w);
+      return w;
+    });
+    if (isObj(o.missions)) Object.keys(o.missions).forEach(function (sid) {
+      if (!Array.isArray(o.missions[sid])) return;
+      o.missions[sid].forEach(function (m) {
+        if (isObj(m) && num(m.count) && m.count > 50) { note('미션 ' + String(m.id).slice(0, 20) + ' 문항 수: ' + String(m.count).slice(0, 14) + ' → 50'); m.count = 50; }
+      });
+    });
+    return o;
+  };
   store.getConfig = function () {
     var d = store.defaultConfig();
     var c = read(K.config, isObj);
     if (!c) return d;
+    c = store.cleanConfig(c);
     ['abilityUses', 'winsNeeded', 'magnetAmount', 'bonusAmount', 'stoneSeconds', 'finalItemPoints'].forEach(function (k) {
       if (num(c[k])) d[k] = c[k];
     });
@@ -409,7 +501,11 @@
   /* ════════ 반(학급) ════════
    * 반 목록은 이 컴퓨터의 sl.classes.v1 에 둔다(바꾸기 전에는 저장하지 않고 기본값을 쓴다).
    * 반 id(c1·c2·c3)는 바뀌지 않는다 — 다른 컴퓨터로 옮길 때 이 id 로 같은 반을 찾는다. */
-  var SUBJECTS = { mech: '역학과 에너지', research: '과학과제연구' };
+  // 과목 이름표. 프로토타입이 없는 객체라 'constructor'·'__proto__' 같은 이름이 과목으로 통하지 않는다(확인은 늘 isSubject)
+  var SUBJECTS = Object.freeze(Object.assign(Object.create(null), { mech: '역학과 에너지', research: '과학과제연구' }));
+  function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function isSubject(x) { return typeof x === 'string' && hasOwn(SUBJECTS, x); }
+  store.isSubject = isSubject;
   var CLASS_IDS = ['c1', 'c2', 'c3'];
   var DEFAULT_CLASSES = [
     { id: 'c1', name: '역학과 에너지 1반', color: '#2563eb', subject: 'mech' },
@@ -428,7 +524,7 @@
     if (CLASS_IDS.indexOf(c.id) < 0) out.push('반 번호(id)는 ' + CLASS_IDS.join(' / ') + ' 중 하나여야 합니다 (지금: ' + JSON.stringify(c.id) + ')');
     if (typeof c.name !== 'string' || !c.name.trim() || c.name.trim().length > NAME_MAX) out.push('반 이름은 1~' + NAME_MAX + '글자여야 합니다');
     if (typeof c.color !== 'string' || !COLOR_RE.test(c.color)) out.push('반 색은 #RRGGBB 형식이어야 합니다');
-    if (!SUBJECTS[c.subject]) out.push('과목 종류(subject)는 mech / research 중 하나여야 합니다');
+    if (!isSubject(c.subject)) out.push('과목 종류(subject)는 mech / research 중 하나여야 합니다');
     return out;
   }
   store.classErrors = classErrors;
@@ -496,15 +592,19 @@
     var raw = null;
     try { raw = localStorage.getItem(store.keysOf(cid).state); } catch (e) { raw = null; }
     if (!raw) return store.summarize(null);
-    try { return store.summarize(JSON.parse(raw)); } catch (e) { return { empty: true, text: '저장 데이터 손상(관리 화면에서 확인)' }; }
+    try {
+      var v = JSON.parse(raw);
+      if (!(isObj(v) && v.v === 1 && Array.isArray(v.teams))) throw new Error('형식');
+      return store.summarize(store.fixState(v)); // 게임이 실제로 열 모습대로(읽을 수 없는 팀은 빼고) 요약한다
+    } catch (e) { return { empty: true, text: '저장 데이터 손상(관리 화면에서 확인)' }; }
   };
-  /* 은행 상태: 편집했는지(=저장된 수정본이 있는지), 문제 수 */
+  /* 은행 상태: 편집했는지(=저장된 수정본이 있는지), 문제 수. 배열이 아니거나 깨진 값은 수정본으로 치지 않는다(게임도 그것을 쓰지 않는다) */
   store.bankInfo = function (subject) {
-    var raw = null, n = 0;
+    var raw = null, a = null;
     try { raw = localStorage.getItem(store.bankKey(subject)); } catch (e) { raw = null; }
-    if (raw) { try { var a = JSON.parse(raw); n = Array.isArray(a) ? a.length : 0; } catch (e) { n = 0; } }
-    else n = store.defaultBank().length;
-    return { custom: raw != null, count: n, size: raw ? raw.length : 0 };
+    if (raw) { try { a = JSON.parse(raw); } catch (e) { a = null; } }
+    if (Array.isArray(a)) return { custom: true, count: a.length, size: raw.length };
+    return { custom: false, count: store.defaultBank().length, size: 0, broken: raw != null };
   };
 
   /* ── 반 기록을 파일로 옮기기(교실마다 컴퓨터가 다를 때) ──
@@ -515,18 +615,22 @@
     if (raw == null || raw === '') return null;
     try { return JSON.parse(raw); } catch (e) { throw new Error('「' + label + '」 저장 데이터가 손상되어 내보낼 수 없습니다. 관리 화면을 새로 열어 알림을 확인해 주세요'); }
   }
-  store.exportBackup = function (cids) {
+  /* allBanks: 전체 내보내기 — 지금 쓰는 반이 없는 과목의 은행도 넣는다 */
+  store.exportBackup = function (cids, allBanks) {
     var out = { app: 'science-league', kind: 'class-backup', v: 1, at: new Date().toISOString(), classes: [], banks: {} };
+    function addBank(sub) { if (!hasOwn(out.banks, sub)) out.banks[sub] = rawJSON(store.bankKey(sub), '문제 은행 — ' + SUBJECTS[sub]); }
     cids.forEach(function (cid) {
       var c = store.classOf(cid), ks = store.keysOf(cid);
       if (!c) return;
       out.classes.push({ id: c.id, name: c.name, color: c.color, subject: c.subject,
         state: rawJSON(ks.state, '진행 중인 게임 — ' + c.name), config: rawJSON(ks.config, '게임 설정 — ' + c.name) });
-      if (!(c.subject in out.banks)) out.banks[c.subject] = rawJSON(store.bankKey(c.subject), '문제 은행 — ' + SUBJECTS[c.subject]);
+      addBank(c.subject);
     });
+    if (allBanks) Object.keys(SUBJECTS).forEach(addBank);
     return out;
   };
-  /* 가져오기 파일 검사. 하나라도 틀리면 errors 에 이유를 담고 plan 은 null(아무것도 바꾸지 않는다) */
+  /* 가져오기 파일 검사. 형식이 틀리면 errors 에 이유를 담고 plan 은 null(아무것도 바꾸지 않는다).
+   * 형식은 맞지만 범위를 벗어난 값(점수 1e300 등)은 고친 사본을 plan 에 담고, 고친 내용을 반마다 fixes 로 알려 준다. */
   store.checkBackup = function (data) {
     var errors = [];
     function fail(why) { return { errors: [why], plan: null }; }
@@ -535,25 +639,33 @@
     if (data.kind !== 'class-backup') return fail('반 기록 파일이 아닙니다 (kind: ' + JSON.stringify(data.kind) + ')');
     if (data.v !== 1) return fail('이 게임과 다른 버전에서 만든 파일입니다 (v: ' + JSON.stringify(data.v) + '). 같은 버전의 게임에서 내보낸 파일을 써 주세요.');
     if (!Array.isArray(data.classes) || !data.classes.length) return fail('파일에 반이 하나도 없습니다');
+    if (data.classes.length > CLASS_IDS.length) return fail('파일의 반이 너무 많습니다 (' + data.classes.length + '개)');
     if (!isObj(data.banks)) return fail('파일에 문제 은행 정보(banks)가 없습니다');
-    var seen = {}, plan = { at: typeof data.at === 'string' ? data.at : '', classes: [], banks: {} };
+    var seen = {}, plan = { at: typeof data.at === 'string' ? data.at.slice(0, 40) : '', classes: [], banks: Object.create(null) };
     data.classes.forEach(function (c, i) {
       var who = (i + 1) + '번째 반' + (isObj(c) && typeof c.name === 'string' ? '(' + c.name.slice(0, NAME_MAX) + ')' : '');
-      classErrors(c).forEach(function (why) { errors.push(who + ': ' + why); });
-      if (!isObj(c)) return;
+      var bad = classErrors(c);
+      bad.forEach(function (why) { errors.push(who + ': ' + why); });
+      if (!isObj(c) || bad.length) return;
       if (seen[c.id]) errors.push(who + ': 반 번호 ' + c.id + ' 가 두 번 들어 있습니다');
       seen[c.id] = true;
-      var st = c.state;
-      if (st != null) {
-        if (!(isObj(st) && st.v === 1 && Array.isArray(st.teams))) errors.push(who + ': 진행 상태(state) 형식이 맞지 않습니다');
-        else { try { store.fixState(SL.clone(st)); } catch (e) { errors.push(who + ': 진행 상태를 읽을 수 없습니다 (' + e.message + ')'); } }
+      var fixes = [], st = null, cfg = null;
+      if (c.state != null) {
+        if (!(isObj(c.state) && c.state.v === 1 && Array.isArray(c.state.teams))) errors.push(who + ': 진행 상태(state) 형식이 맞지 않습니다');
+        else {
+          try { st = store.fixState(SL.clone(c.state), fixes); }
+          catch (e) { errors.push(who + ': 진행 상태를 읽을 수 없습니다 (' + e.message + ')'); }
+        }
       }
-      if (c.config != null && !isObj(c.config)) errors.push(who + ': 게임 설정(config) 형식이 맞지 않습니다');
-      plan.classes.push(c);
+      if (c.config != null) {
+        if (!isObj(c.config)) errors.push(who + ': 게임 설정(config) 형식이 맞지 않습니다');
+        else cfg = store.cleanConfig(c.config, fixes);
+      }
+      plan.classes.push({ id: c.id, name: c.name.trim(), color: c.color.toLowerCase(), subject: c.subject, state: st, config: cfg, fixes: fixes });
     });
     Object.keys(data.banks).forEach(function (sub) {
       var b = data.banks[sub];
-      if (!SUBJECTS[sub]) { errors.push('문제 은행: 알 수 없는 과목 ' + JSON.stringify(sub)); return; }
+      if (!isSubject(sub)) { errors.push('문제 은행: 알 수 없는 과목 ' + JSON.stringify(sub)); return; }
       if (b === null) { plan.banks[sub] = null; return; }
       var r = store.validateImport(b);
       r.errors.slice(0, 40).forEach(function (why) { errors.push('「' + SUBJECTS[sub] + '」 문제 은행: ' + why); });
@@ -561,22 +673,25 @@
       plan.banks[sub] = r.list;
     });
     if (errors.length) return { errors: errors, plan: null };
-    plan.classes = plan.classes.map(function (c) { return { id: c.id, name: c.name.trim(), color: c.color.toLowerCase(), subject: c.subject, state: c.state || null, config: c.config || null }; });
     return { errors: [], plan: plan };
   };
   function revOf(key) {
     try { var m = /"rev":(\d+)/.exec(localStorage.getItem(key) || ''); return m ? Number(m[1]) : -1; } catch (e) { return -1; }
   }
   /* 가져오기 적용. pick = { classes:['c1',…], banks:['mech',…] } — 고른 것만 덮어쓴다.
-   * 덮어쓰기 전 값은 키 이름 + '.bak' 에 남긴다. 중간에 하나라도 실패하면(저장 공간 등) 전부 원래대로 되돌린다. */
+   * 덮어쓰기 전 값은 키 이름 + '.import.bak' 에 남긴다(손상 백업 .bak 은 건드리지 않는다).
+   * 중간에 하나라도 실패하면(저장 공간 등) 바뀐 키만 원래대로 되돌린다. */
   store.applyBackup = function (plan, pick) {
     var writes = [], reg = store.classes(), touchReg = false;
     (pick.classes || []).forEach(function (cid) {
       var c = plan.classes.filter(function (x) { return x.id === cid; })[0];
       if (!c) return;
       var ks = store.keysOf(cid), st = c.state ? SL.clone(c.state) : null;
-      // 게임 창이 이 반을 열고 있어도 가져온 것을 "더 새로운 저장"으로 받아들이게 저장 번호를 올린다
-      if (st) st.rev = Math.max(num(st.rev) ? st.rev : 0, revOf(ks.state)) + 1;
+      if (st) {
+        store.pauseTimer(st, true); // 다른 컴퓨터에서 돌던 문제 타이머는 내보낸 때의 남은 시간에서 일시정지로
+        // 게임 창이 이 반을 열고 있어도 가져온 것을 "더 새로운 저장"으로 받아들이게 저장 번호를 올린다
+        st.rev = Math.max(num(st.rev) ? st.rev : 0, revOf(ks.state)) + 1;
+      }
       writes.push({ key: ks.state, val: st ? JSON.stringify(st) : null, bak: true });
       writes.push({ key: ks.config, val: c.config ? JSON.stringify(c.config) : null, bak: true });
       writes.push({ key: ks.tick, val: null, bak: false });
@@ -584,26 +699,30 @@
       touchReg = true;
     });
     (pick.banks || []).forEach(function (sub) {
-      if (!(sub in plan.banks)) return;
+      if (!isSubject(sub) || !hasOwn(plan.banks, sub)) return;
       writes.push({ key: store.bankKey(sub), val: plan.banks[sub] ? JSON.stringify(plan.banks[sub]) : null, bak: true });
     });
     if (touchReg) writes.push({ key: CLASSES, val: JSON.stringify({ v: 1, list: reg }), bak: true });
     if (!writes.length) return { ok: false, error: new Error('고른 것이 없습니다') };
     var snap = {}, baks = [];
-    function remember(k) { if (!(k in snap)) { var v = localStorage.getItem(k); snap[k] = v; } }
+    function remember(k) { if (!hasOwn(snap, k)) snap[k] = localStorage.getItem(k); }
     try {
-      writes.forEach(function (w) { remember(w.key); if (w.bak) remember(w.key + '.bak'); });
+      writes.forEach(function (w) { remember(w.key); if (w.bak) remember(w.key + '.import.bak'); });
       writes.forEach(function (w) {
         var cur = snap[w.key];
-        if (w.bak && cur != null && cur !== w.val) { localStorage.setItem(w.key + '.bak', cur); baks.push(w.key + '.bak'); }
+        if (w.bak && cur != null && cur !== w.val) { localStorage.setItem(w.key + '.import.bak', cur); baks.push(w.key + '.import.bak'); }
       });
-      writes.forEach(function (w) { if (w.val == null) localStorage.removeItem(w.key); else localStorage.setItem(w.key, w.val); });
+      writes.forEach(function (w) {
+        if (localStorage.getItem(w.key) === w.val) return; // 같으면 쓰지 않는다(괜한 storage 이벤트가 나지 않게)
+        if (w.val == null) localStorage.removeItem(w.key); else localStorage.setItem(w.key, w.val);
+      });
       localStorage.setItem(PROBE, new Array(RESERVE + 1).join('x')); localStorage.removeItem(PROBE);
     } catch (e) {
       try { localStorage.removeItem(PROBE); } catch (e2) { /* 무시 */ }
-      // 원래대로: 먼저 모두 지워 자리를 비운 뒤, 원래 있던 값만 다시 쓴다(원래 값은 원래 들어가 있었으므로 들어간다)
-      Object.keys(snap).forEach(function (k) { try { localStorage.removeItem(k); } catch (e3) { /* 무시 */ } });
-      Object.keys(snap).forEach(function (k) { if (snap[k] != null) { try { localStorage.setItem(k, snap[k]); } catch (e4) { /* 무시 */ } } });
+      // 원래대로: 바뀐 키만. 먼저 모두 지워 자리를 비운 뒤, 원래 있던 값을 다시 쓴다(원래 값은 원래 들어가 있었으므로 들어간다)
+      var changed = Object.keys(snap).filter(function (k) { var v = null; try { v = localStorage.getItem(k); } catch (e5) { v = null; } return v !== snap[k]; });
+      changed.forEach(function (k) { try { localStorage.removeItem(k); } catch (e3) { /* 무시 */ } });
+      changed.forEach(function (k) { if (snap[k] != null) { try { localStorage.setItem(k, snap[k]); } catch (e4) { /* 무시 */ } } });
       return { ok: false, error: e };
     }
     writes.forEach(function (w) { delete kept[w.key]; delete fixedRaw[w.key]; });

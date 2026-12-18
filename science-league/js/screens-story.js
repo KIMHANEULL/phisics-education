@@ -36,7 +36,7 @@
     var menu = h('div.title-menu',
       canResume ? ui.btn('이어 하기', 'gold huge', function () { SL.go(function () { SL.atTitle = false; }); }, { 'data-act': 'resume' }) : null,
       ui.btn('새 게임', (canResume ? 'blue' : 'gold') + ' huge', function () {
-        if (canResume) ui.confirm('진행 중인 게임을 지우고 새로 시작할까요?', newGame, '새로 시작');
+        if (canResume) ui.confirm('「' + SL.esc(SL.store.cls.name) + '」의 진행 중인 게임을 지우고 새로 시작할까요?<br><small>지금 게임은 「새 게임 전 진행」 백업으로 남겨 두어 관리 화면에서 되살릴 수 있습니다.</small>', newGame, '새로 시작');
         else newGame();
       }, { 'data-act': 'new' }),
       h('div.title-sub', soundBtn, ui.btn('⛶ 전체화면', 'ghost small', function () { ui.fullscreen(); }, { 'data-act': 'full' }))
@@ -118,7 +118,7 @@
     var slots = h('div.slots.n' + d.n);
     for (var i = 0; i < d.n; i++) (function (i) {
       var t = d.teams[i], cc = t.char ? story.characters[t.char] : null;
-      var input = h('input.slot-name', { type: 'text', maxlength: '8', value: t.name, 'aria-label': (i + 1) + '번째 팀 이름', 'data-slot': i });
+      var input = h('input.slot-name', { type: 'text', maxlength: '8', value: t.name, placeholder: '학생 이름 대신 팀 이름', 'aria-label': (i + 1) + '번째 팀 이름', 'data-slot': i });
       input.addEventListener('input', function () { t.name = input.value; go.disabled = !ready(); });
       input.addEventListener('click', function (e) { e.stopPropagation(); });
       var slot = h('div.slot', { class: (d.active === i ? 'active ' : '') + (cc ? 'has' : ''), 'data-slot': i, style: cc ? '--c:' + cc.color + ';--d:' + cc.dark : '' },

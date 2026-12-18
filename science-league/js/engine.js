@@ -89,6 +89,7 @@
         if (t) { t.score = o.score; t.abilityLeft = o.abilityLeft; t.items = o.items; }
       });
     }
+    if (SL.store && SL.store.fixState) SL.store.fixState(st); // 되돌린 상태도 저장된 상태처럼 검사한다(가져온 파일의 되돌리기 기록일 수 있다)
     return u.label;
   };
   E.clearUndo = function () { S().undo = []; };
@@ -628,6 +629,7 @@
 
   /* ── 토너먼트 ── */
   var MATCH_NAMES = { sf1: '준결승 1', sf2: '준결승 2', third: '3 · 4위전', final: '결승' };
+  E.matchName = function (id, n) { return n === 3 && id === 'sf1' ? '준결승' : MATCH_NAMES[id] || id; };
   E.buildBracket = function () {
     var st = S(), seeds = E.sorted().map(function (t) { return t.id; }), n = seeds.length;
     function mk(id, a, b) { return { id: id, name: MATCH_NAMES[id], a: a, b: b, wins: [0, 0], winner: null, manual: false, log: [] }; }

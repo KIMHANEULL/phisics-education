@@ -175,6 +175,8 @@
   SL.commit = function () { SL.save(); SL.render(); };
   /* 새 게임: 저장 번호(rev)는 이어 간다 — 새 상태가 "낡은 것"으로 취급되어 버려지지 않게 */
   SL.resetGame = function () {
+    // 진행 중이던 게임은 지우기 전에 「새 게임 전 진행」 백업으로 남긴다(관리 화면 [데이터 · 초기화]에서 되살리기)
+    if (!SL.store.readonly && !SL.store.backupBeforeNew().ok) ui.toast('저장 공간이 부족해 이전 게임을 백업하지 못했습니다');
     var rev = Math.max(SL.state && SL.state.rev || 0, SL.store.storedRev());
     SL.state = E.newState(); SL.state.rev = rev;
     hud.reset();

@@ -68,7 +68,7 @@
   }
   setInterval(updateGameStatus, 2000);
   function copyNote() {
-    return h('div.copy-note', { 'data-copy-note': '' }, '과제연구 문제가 아직 역학과 에너지 문제 복사본이에요. 「과학과제연구」 반을 골라 [문제 은행] 탭에서 고치면, 그때부터 역학과 에너지 은행과 따로 저장됩니다.');
+    return h('div.copy-note', { 'data-copy-note': '' }, '과제연구 문제가 아직 역학과 에너지 문제 복사본이에요. 지금은 기본 문제 파일(data/questions.js)을 그대로 씁니다(관리 화면에서 고친 역학과 에너지 문제가 아님). 「과학과제연구」 반을 골라 [문제 은행] 탭에서 고치면, 그때부터 역학과 에너지 은행과 따로 저장됩니다.');
   }
   function bankLabel() { return '「' + store.SUBJECTS[store.cls.subject] + '」 문제 은행'; }
 
@@ -507,7 +507,7 @@
     var grid = h('div.grid2');
     S.teams.forEach(function (t) {
       var c = E.charOf(t);
-      var name = h('input', { type: 'text', value: t.name, maxlength: 8, 'aria-label': '팀 이름', 'data-team-name': t.id, 'data-k': 'name|' + t.id });
+      var name = h('input', { type: 'text', value: t.name, maxlength: 8, placeholder: '학생 이름 대신 팀 이름', 'aria-label': '팀 이름', 'data-team-name': t.id, 'data-k': 'name|' + t.id });
       bindCommit(name, function () {
         var v = name.value.trim();
         if (!v) { msg('팀 이름은 비울 수 없습니다. 원래 이름으로 되돌렸습니다.', true); return render(); }
@@ -678,7 +678,7 @@
 
     var mp = h('div.panel', h('h3', '파일로 옮기기 — 교실마다 컴퓨터가 다를 때'),
       h('p.help', '이 컴퓨터에서 반 기록을 파일로 내려받아 USB·드라이브로 옮긴 뒤, 다른 컴퓨터의 이 화면에서 [가져오기]를 누르세요. 파일에는 진행 상태(팀·점수·진행 위치·되돌리기 기록), 게임 설정, 반 이름·색·과목, 그 반이 쓰는 문제 은행이 들어갑니다.'),
-      h('p.privacy', '파일에 학생 이름·학번은 없지만 팀 이름과 점수가 들어 있습니다. 팀 이름에 학생 이름을 썼다면 공용 폴더·메신저에 올리지 마세요.'));
+      h('p.privacy', '파일에 학생 이름·학번은 없지만 팀 이름·점수·되돌리기 기록(그 수업에서 한 점수 변경 내역)이 들어 있습니다. 팀 이름에는 학생 이름 대신 팀 이름을 쓰세요. 옮긴 뒤에는 USB·다운로드 폴더의 파일을 지우고, 이 게임 폴더 안에는 저장하지 마세요(폴더를 복사·공유할 때 같이 퍼집니다). 공용 폴더·메신저에 올리지 마세요.'));
     var file = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', 'data-f': 'class-import-file' });
     file.addEventListener('change', function () {
       var f0 = file.files[0];
@@ -729,7 +729,7 @@
   }
   function exportClasses(ids) {
     var data;
-    try { data = store.exportBackup(ids); } catch (e) { return msg('내보내지 못했습니다 — ' + e.message, true); }
+    try { data = store.exportBackup(ids, ids.length > 1); } catch (e) { return msg('내보내지 못했습니다 — ' + e.message, true); }
     var label = ids.length > 1 ? '전체' : store.classOf(ids[0]).name;
     // 파일 이름은 영문·숫자만(한글 파일 이름을 받지 못하는 브라우저·USB 가 있다). 어느 반인지는 가져올 때 확인 창에 나온다
     download('science-league-' + (ids.length > 1 ? 'all-classes' : 'class-' + ids[0]) + '-' + stamp() + '.json', JSON.stringify(data, null, 1));
@@ -738,6 +738,7 @@
   /* 가져오기 확인 창: 무엇을 무엇으로 덮어쓰는지 보여 주고, 고른 것만 덮어쓴다 */
   var impDlg = h('dialog#impdlg', { 'aria-label': '반 기록 가져오기' });
   document.body.appendChild(impDlg);
+  function hasBank(plan, sub) { return Object.prototype.hasOwnProperty.call(plan.banks, sub); }
   function openImport(plan, fname) {
     impDlg.innerHTML = '';
     var box = h('div.imp'), checks = [];
@@ -755,18 +756,24 @@
         h('b', '「' + local.name + '」 자리 — 진행 상태 · 게임 설정 · 되돌리기 기록'),
         h('div.now', '지금 이 컴퓨터: ' + store.peek(c.id).text + (localStorage.getItem(store.keysOf(c.id).config) ? ' · 설정 수정본 있음' : ' · 기본 설정')),
         h('div.file', '파일의 것으로: ' + store.summarize(c.state).text + (c.config ? ' · 설정 수정본' : ' · 기본 설정')),
-        changes.length ? h('div.file', changes.join(' / ')) : null)));
+        changes.length ? h('div.file', changes.join(' / ')) : null,
+        !hasBank(plan, c.subject) ? h('div.now', { 'data-imp-nobank': c.id }, '파일에 「' + store.SUBJECTS[c.subject] + '」 문제 은행이 없습니다 — 은행은 이 컴퓨터 것을 그대로 씁니다') : null,
+        c.fixes.length ? h('div.fixes', { 'data-imp-fixes': c.id }, h('b', '파일의 값 가운데 맞지 않는 ' + c.fixes.length + '건은 고쳐서 가져옵니다'),
+          h('ul', c.fixes.slice(0, 12).map(function (f) { return h('li', f); }), c.fixes.length > 12 ? h('li', '… 외 ' + (c.fixes.length - 12) + '건') : null)) : null)));
     });
     Object.keys(plan.banks).forEach(function (sub) {
       var info = store.bankInfo(sub), b = plan.banks[sub], users = store.bankUsers(sub);
-      var chk = h('input', { type: 'checkbox', checked: true, 'data-imp-bank': sub });
+      // 파일은 "기본 문제"인데 이 컴퓨터에는 고친 문제가 있으면: 그대로 덮으면 고친 문제가 사라진다 → 기본은 체크하지 않는다
+      var wipes = !b && info.custom;
+      var chk = h('input', { type: 'checkbox', checked: !wipes, 'data-imp-bank': sub });
       checks.push(chk);
       box.appendChild(h('label.item', chk, h('div',
         h('b', '「' + store.SUBJECTS[sub] + '」 문제 은행' + (users.length ? ' (이 컴퓨터에서 쓰는 반: ' + users.join(', ') + ' — 함께 바뀝니다)' : '')),
         h('div.now', '지금 이 컴퓨터: ' + (info.custom ? '수정본 ' + info.count + '문제' : (sub === 'research' ? '역학과 에너지 기본 문제 복사본 ' : '기본 문제 ') + info.count + '문제')),
-        h('div.file', '파일의 것으로: ' + (b ? '수정본 ' + b.length + '문제' : '기본 문제(수정하지 않은 상태)')))));
+        h('div.file', '파일의 것으로: ' + (b ? '수정본 ' + b.length + '문제' : '기본 문제(수정하지 않은 상태)')),
+        wipes ? h('div.wipe', { 'data-imp-wipe': sub }, '⚠ 체크하면 이 컴퓨터의 수정본 ' + info.count + '문제가 지워집니다(기본 문제로 돌아감). 그래서 처음에는 체크를 빼 두었습니다.') : null)));
     });
-    box.appendChild(h('p.help', '덮어쓰기 전 지금 상태는 백업(.bak)으로 남깁니다([데이터 · 초기화] 탭 아래 백업 목록). 저장 공간이 모자라면 아무것도 바꾸지 않습니다.'));
+    box.appendChild(h('p.help', '덮어쓰기 전 지금 상태는 「가져오기 전 상태」 백업으로 남깁니다([데이터 · 초기화] 탭 아래 백업 목록에서 되살리거나 지울 수 있음). 저장 공간이 모자라면 아무것도 바꾸지 않습니다.'));
     box.appendChild(h('div.foot',
       B('취소', function () { impDlg.close(); msg('가져오지 않았습니다'); }, '', { 'data-act': 'imp-cancel' }),
       B('체크한 것 덮어쓰기', function () {
@@ -852,10 +859,16 @@
     var left = store.leftovers();
     if (left.length) {
       var lp = h('div.panel', { 'data-leftovers': '' }, h('h3', '백업 데이터 (손상된 원문 · 가져오기 전 상태)'),
-        h('p.help', '저장 데이터가 손상되어 읽지 못했을 때의 원문, 또는 반 기록 파일을 가져오면서 덮어쓰기 전 상태를 남겨 둔 것입니다(모든 반). 게임에는 쓰이지 않지만 저장 공간을 차지합니다. 복구할 일이 없으면 지워 주세요.'));
+        h('p.help', '저장 데이터가 손상되어 읽지 못했을 때의 원문, 반 기록 파일을 가져오면서 덮어쓰기 전 상태, [새 게임]을 시작하기 전의 진행을 남겨 둔 것입니다(모든 반). 「가져오기 전 상태」·「새 게임 전 진행」은 [되살리기]로 되돌릴 수 있습니다. 게임에는 쓰이지 않지만 저장 공간을 차지합니다. 필요 없으면 지워 주세요.'));
       left.forEach(function (x) {
         lp.appendChild(h('div.row', h('label.l', x.name), h('span.tag', x.key + ' · 약 ' + Math.max(1, Math.round(x.size / 1024)) + 'KB'),
-          B(x.kind === 'bak' ? '백업 지우기' : '손상된 원문 지우기', function () {
+          x.restorable ? B('되살리기', function () {
+            if (!confirm(x.name + ' 을(를) 되살릴까요?\n\n지금 값은 이 백업 자리로 옮겨 둡니다(한 번 더 누르면 다시 바뀝니다).')) return;
+            var r = store.restoreLeftover(x.key);
+            if (r.ok) { SL.state = null; msg('되살렸습니다'); } else msg('되살리지 못했습니다 — ' + r.why, true);
+            render();
+          }, 'sm', { 'data-act': 'leftover-restore', 'data-key': x.key }) : null,
+          B(x.kind === 'kept' ? '손상된 원문 지우기' : '백업 지우기', function () {
             if (!confirm(x.name + ' (' + x.key + ') 을(를) 지울까요? 되돌릴 수 없습니다.')) return;
             if (store.removeLeftover(x.key)) msg('지웠습니다'); else msg('지우지 못했습니다.', true);
             render();

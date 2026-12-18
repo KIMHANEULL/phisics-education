@@ -784,3 +784,9 @@ span.a-exp { vertical-align: middle; }
 #stage[data-screen="mission"] #classtag, #stage[data-screen="match"] #classtag, #stage[data-screen="setup"] #classtag { left: auto; right: 92px; transform: none; }
 #stage[data-screen="map"] #classtag { left: 50px; top: 208px; transform: none; border-radius: 24px; border-top: 4px solid var(--ink); padding: 6px 30px 8px 22px; }
 #stage[data-screen="results"] #classtag { left: 40px; transform: none; }
+/* 교사 메뉴가 열려 있으면 이름표를 숨긴다(메뉴의 [닫기 ✕]를 가리지 않게) */
+#teacher.open ~ #classtag { display: none; }
+.cp-ask { gap: 40px; }
+.cp-ask h2 { color: #fff; background: var(--cc); border: 6px solid var(--ink); border-radius: 30px; padding: 16px 50px 24px; }
+.cp-ask .cp-help { font-size: 32px; }
+.cp-ask .cp-foot { display: flex; gap: 40px; align-items: center; }

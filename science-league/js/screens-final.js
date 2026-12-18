@@ -53,7 +53,7 @@
     var btn;
     var anyManual = f.order.some(function (id) { return f.matches[id].manual && f.matches[id].winner != null; });
     if (done) btn = ui.btn('점화자 발표 ▶', 'gold huge', function () { SL.go(function () { E.toReveal(); }); }, { 'data-act': 'to-reveal', 'data-primary': true });
-    else if (nextId) btn = ui.btn('▶ ' + f.matches[nextId].name + ' 시작', 'gold huge', function () { SL.go(function () { E.startMatch(nextId); }); }, { 'data-act': 'match-start', 'data-primary': true });
+    else if (nextId) btn = ui.btn('▶ ' + SL.esc(f.matches[nextId].name) + ' 시작', 'gold huge', function () { SL.go(function () { E.startMatch(nextId); }); }, { 'data-act': 'match-start', 'data-primary': true });
     var conv = S.finalConv, convLine = null;
     if (conv && conv.list && conv.list.length) {
       convLine = h('span.br-conv', '🎁 남은 아이템은 조각으로 바꿨습니다 (1개 +' + conv.per + '): ' + conv.list.filter(function (x) { return E.team(x.tid); }).map(function (x) {

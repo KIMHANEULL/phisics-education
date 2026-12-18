@@ -72,17 +72,27 @@ window.SL = window.SL || {};
       return box;
     }
     if (s.slice(0, 4) === '<svg') {
-      // 스크립트·이벤트 속성은 걸러 낸다
+      /* SVG 는 <img src="data:image/svg+xml,…"> 로 그린다: 그림으로만 그려지므로 그 안의 스크립트·iframe·링크·애니메이션·style 이
+       * 이 화면에 닿지 않는다(문제 은행은 다른 PC 에서 가져온 파일일 수 있다). 그 위에 위험한 요소·속성도 미리 걸러 낸다. */
+      if (!/^<svg[^>]*\sxmlns\s*=/.test(s)) s = s.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
       var doc = new DOMParser().parseFromString(s, 'image/svg+xml');
-      var svg = doc.documentElement;
-      if (!svg || svg.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return broken('SVG 그림의 형식이 올바르지 않습니다');
-      Array.prototype.slice.call(svg.querySelectorAll('script,foreignObject')).forEach(function (n) { n.remove(); });
+      var svg = doc.documentElement, NS = 'http://www.w3.org/2000/svg';
+      if (!svg || svg.localName !== 'svg' || svg.namespaceURI !== NS || doc.querySelector('parsererror')) return broken('SVG 그림의 형식이 올바르지 않습니다');
+      Array.prototype.slice.call(svg.querySelectorAll('*')).forEach(function (n) {
+        if (n.namespaceURI !== NS || /^(script|foreignObject|style|a|animate|animateMotion|animateTransform|set|discard|iframe|image|use|feImage|handler|listener)$/i.test(n.localName)) {
+          if (n.parentNode) n.parentNode.removeChild(n);
+        }
+      });
       Array.prototype.slice.call(svg.querySelectorAll('*')).concat([svg]).forEach(function (n) {
         Array.prototype.slice.call(n.attributes).forEach(function (a) {
-          if (/^on/i.test(a.name) || (/href$/i.test(a.name) && !/^#/.test(a.value))) n.removeAttribute(a.name);
+          if (/^on/i.test(a.localName) || /href$/i.test(a.localName) || /^(style|src|srcdoc)$/i.test(a.localName) ||
+            (a.namespaceURI && a.namespaceURI !== 'http://www.w3.org/2000/xmlns/' && a.namespaceURI !== 'http://www.w3.org/XML/1998/namespace') ||
+            /url\s*\(\s*['"]?\s*(?!#)/i.test(a.value) || /javascript:/i.test(a.value)) n.removeAttribute(a.name);
         });
       });
-      box.appendChild(document.importNode(svg, true));
+      var pic = SL.h('img', { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg)), alt: '' });
+      pic.onerror = function () { broken('SVG 그림을 그리지 못했습니다'); };
+      box.appendChild(pic);
     } else if (/^https?:/i.test(s) || /^\/\//.test(s)) {
       return broken('인터넷 주소의 그림은 쓰지 않습니다(오프라인)'); // 외부 주소는 요청하지 않는다
     } else {
