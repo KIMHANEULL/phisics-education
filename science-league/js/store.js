@@ -1,12 +1,23 @@
-/* 저장소: 진행 상태 · 설정 · 문제 은행 (localStorage) */
+/* 저장소: 반(학급) 목록 · 진행 상태 · 설정 · 문제 은행 (localStorage)
+ *
+ * 반 구분: 진행 상태·게임 설정·타이머(되돌리기 기록은 진행 상태 안에 있다)는 반마다, 문제 은행은 과목마다 따로 저장한다.
+ *   1반(c1)      sl.state.v1      sl.config.v1      sl.tick.v1
+ *   2반(c2)      sl.state.v1@c2   sl.config.v1@c2   sl.tick.v1@c2
+ *   과제연구(c3) sl.state.v1@c3   sl.config.v1@c3   sl.tick.v1@c3
+ *   은행: 역학과 에너지 sl.bank.v1 / 과학과제연구 sl.bank.v1@research (편집하기 전에는 저장하지 않고 data/questions.js 를 그대로 쓴다)
+ * 반 구분이 생기기 전의 한 벌 저장(sl.state.v1 · sl.config.v1 · sl.bank.v1)은 그 자리가 그대로 「1반」·「역학과 에너지 은행」이 된다.
+ * 복사하거나 지우는 단계가 없으므로 옮기다 실패해서 기록을 잃는 일이 없다.
+ * store.K 는 지금 고른 반의 키로 바뀐다(useClass). 다른 파일은 store.K.state 처럼 늘 이것을 통해 키를 본다. */
 (function () {
   var SL = window.SL;
-  var K = { state: 'sl.state.v1', config: 'sl.config.v1', bank: 'sl.bank.v1', sound: 'sl.sound.v1' };
-  var TICK = 'sl.tick.v1'; // 문제 타이머의 남은 시간(몇 초마다 덮어쓴다. 진행 상태와 따로 두어 관리 화면을 깨우지 않는다)
+  var BASE = { state: 'sl.state.v1', config: 'sl.config.v1', tick: 'sl.tick.v1', bank: 'sl.bank.v1' };
+  var K = { state: BASE.state, config: BASE.config, bank: BASE.bank, tick: BASE.tick, sound: 'sl.sound.v1' };
+  // 문제 타이머의 남은 시간(K.tick): 몇 초마다 덮어쓴다. 진행 상태와 따로 두어 관리 화면을 깨우지 않는다
   var NOTICE = 'sl.notice.v1', PROBE = 'sl.probe', RESERVE = 300 * 1024; // 은행 저장 뒤에도 진행 저장용으로 남겨 둘 여유(글자 수)
-  var store = { K: K, LOCK: 'sl.lock.v1', readonly: false };
+  var CLASSES = 'sl.classes.v1', LAST = 'sl.lastclass.v1';
+  var store = { K: K, LOCK: 'sl.lock.v1', CLASSES: CLASSES, LAST: LAST, readonly: false, cls: null };
   var KEY_NAMES = {};
-  KEY_NAMES[K.state] = '진행 중인 게임'; KEY_NAMES[K.config] = '게임 설정'; KEY_NAMES[K.bank] = '문제 은행 수정본';
+  KEY_NAMES[CLASSES] = '반 목록';
 
   function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
   function num(x, min) { return typeof x === 'number' && isFinite(x) && x >= (min == null ? 0 : min); }
@@ -158,7 +169,7 @@
     } else if (['match', 'reveal', 'ending', 'results'].indexOf(s.screen) >= 0) toScreen('bracket', '토너먼트 정보 없음');
     return s;
   };
-  var fixedRaw = null; // 고쳐서 연 원문(같은 원문을 읽을 때마다 다시 백업·알림하지 않게)
+  var fixedRaw = {}; // 키마다 고쳐서 연 원문(같은 원문을 읽을 때마다 다시 백업·알림하지 않게)
   store.loadState = function () {
     var raw = null;
     try { raw = localStorage.getItem(K.state); } catch (e) { raw = null; }
@@ -166,8 +177,8 @@
     if (!s) return null;
     var fixes = [];
     store.fixState(s, fixes);
-    if (fixes.length && raw !== fixedRaw) {
-      fixedRaw = raw;
+    if (fixes.length && raw !== fixedRaw[K.state]) {
+      fixedRaw[K.state] = raw;
       addNotice({ key: K.state, name: KEY_NAMES[K.state], why: '일부 값이 맞지 않음', fixed: fixes, bak: backup(K.state, raw) });
     }
     return s;
@@ -192,21 +203,21 @@
     if (store.onSaveResult) store.onSaveResult(r);
     return r;
   };
-  store.clearState = function () { localStorage.removeItem(K.state); try { localStorage.removeItem(TICK); } catch (e) { /* 무시 */ } };
+  store.clearState = function () { localStorage.removeItem(K.state); try { localStorage.removeItem(K.tick); } catch (e) { /* 무시 */ } };
 
   /* ── 문제 타이머의 남은 시간 ──
    * 타이머가 도는 동안 2초마다, 그리고 창이 닫힐 때 적어 둔다. 새로고침하면 이 값에서 일시정지로 돌아온다. */
   store.saveTick = function (qc) {
     if (store.readonly || !qc || qc.phase !== 'run') return;
     var left = qc.paused ? qc.left : qc.endsAt - Date.now();
-    try { localStorage.setItem(TICK, JSON.stringify({ id: qc.id, endsAt: qc.endsAt, left: Math.max(0, Math.round(left)) })); } catch (e) { /* 다음 번에 다시 */ }
+    try { localStorage.setItem(K.tick, JSON.stringify({ id: qc.id, endsAt: qc.endsAt, left: Math.max(0, Math.round(left)) })); } catch (e) { /* 다음 번에 다시 */ }
   };
   /* 돌고 있던 타이머를 "마지막으로 적어 둔 남은 시간"에서 일시정지로 바꾼다(열 때·이어받을 때) */
   store.pauseTimer = function (s) {
     var qc = s && s.cur && s.cur.q && s.cur.q.cur;
     if (!qc || qc.phase !== 'run' || qc.paused) return;
     var left = Math.max(0, qc.endsAt - (s.at || Date.now())), t = null;
-    try { t = JSON.parse(localStorage.getItem(TICK) || 'null'); } catch (e) { t = null; }
+    try { t = JSON.parse(localStorage.getItem(K.tick) || 'null'); } catch (e) { t = null; }
     if (isObj(t) && t.id === qc.id && t.endsAt === qc.endsAt && num(t.left)) left = Math.min(left, t.left);
     qc.paused = true; qc.left = left;
   };
@@ -352,10 +363,11 @@
   };
 
   function bankRaw() { try { return localStorage.getItem(K.bank); } catch (e) { return null; } }
-  var cache = { raw: undefined, val: null, custom: false }; // 같은 내용이면 다시 파싱하지 않는다(이미지가 들어가면 크다)
+  var cache = { key: '', raw: undefined, val: null, custom: false }; // 같은 내용이면 다시 파싱하지 않는다(이미지가 들어가면 크다)
   store.getBank = function () {
     var raw = bankRaw();
-    if (raw === cache.raw && cache.val) return cache.val;
+    if (cache.key === K.bank && raw === cache.raw && cache.val) return cache.val;
+    cache.key = K.bank;
     var b = raw ? read(K.bank, Array.isArray) : null; // 깨졌으면 백업 뒤 지워지고 null
     cache.raw = b ? raw : bankRaw();
     cache.custom = !!b;
@@ -393,6 +405,214 @@
   /* ── 소리 설정 ── */
   store.getMuted = function () { return localStorage.getItem(K.sound) === 'off'; };
   store.setMuted = function (m) { try { localStorage.setItem(K.sound, m ? 'off' : 'on'); } catch (e) { /* 무시 가능 */ } };
+
+  /* ════════ 반(학급) ════════
+   * 반 목록은 이 컴퓨터의 sl.classes.v1 에 둔다(바꾸기 전에는 저장하지 않고 기본값을 쓴다).
+   * 반 id(c1·c2·c3)는 바뀌지 않는다 — 다른 컴퓨터로 옮길 때 이 id 로 같은 반을 찾는다. */
+  var SUBJECTS = { mech: '역학과 에너지', research: '과학과제연구' };
+  var CLASS_IDS = ['c1', 'c2', 'c3'];
+  var DEFAULT_CLASSES = [
+    { id: 'c1', name: '역학과 에너지 1반', color: '#2563eb', subject: 'mech' },
+    { id: 'c2', name: '역학과 에너지 2반', color: '#ea580c', subject: 'mech' },
+    { id: 'c3', name: '과학과제연구', color: '#16a34a', subject: 'research' }
+  ];
+  var COLOR_RE = /^#[0-9a-fA-F]{6}$/, NAME_MAX = 16;
+  store.SUBJECTS = SUBJECTS; store.CLASS_IDS = CLASS_IDS; store.NAME_MAX = NAME_MAX;
+  function suffix(cid) { return cid === 'c1' ? '' : '@' + cid; }
+  store.keysOf = function (cid) { return { state: BASE.state + suffix(cid), config: BASE.config + suffix(cid), tick: BASE.tick + suffix(cid) }; };
+  store.bankKey = function (subject) { return subject === 'research' ? BASE.bank + '@research' : BASE.bank; };
+  /* 반 하나의 형식 검사(틀린 이유를 글로) */
+  function classErrors(c) {
+    var out = [];
+    if (!isObj(c)) return ['반 정보 형식이 아닙니다'];
+    if (CLASS_IDS.indexOf(c.id) < 0) out.push('반 번호(id)는 ' + CLASS_IDS.join(' / ') + ' 중 하나여야 합니다 (지금: ' + JSON.stringify(c.id) + ')');
+    if (typeof c.name !== 'string' || !c.name.trim() || c.name.trim().length > NAME_MAX) out.push('반 이름은 1~' + NAME_MAX + '글자여야 합니다');
+    if (typeof c.color !== 'string' || !COLOR_RE.test(c.color)) out.push('반 색은 #RRGGBB 형식이어야 합니다');
+    if (!SUBJECTS[c.subject]) out.push('과목 종류(subject)는 mech / research 중 하나여야 합니다');
+    return out;
+  }
+  store.classErrors = classErrors;
+  function tidyClass(c) { return { id: c.id, name: c.name.trim(), color: c.color.toLowerCase(), subject: c.subject }; }
+  store.defaultClasses = function () { return SL.clone(DEFAULT_CLASSES); };
+  store.classes = function () {
+    var d = store.defaultClasses();
+    var v = read(CLASSES, function (x) { return isObj(x) && x.v === 1 && Array.isArray(x.list); });
+    if (!v) return d;
+    return d.map(function (def) {
+      var o = v.list.filter(function (x) { return isObj(x) && x.id === def.id; })[0];
+      return o && !classErrors(o).length ? tidyClass(o) : def;
+    });
+  };
+  store.classOf = function (cid) { return store.classes().filter(function (c) { return c.id === cid; })[0] || null; };
+  store.classesCustom = function () { try { return localStorage.getItem(CLASSES) != null; } catch (e) { return false; } };
+  /* 반 목록 저장. 하나라도 틀리면 저장하지 않는다 */
+  store.saveClasses = function (list) {
+    var bad = [];
+    list.forEach(function (c) { bad = bad.concat(classErrors(c)); });
+    if (bad.length || list.length !== CLASS_IDS.length) return { ok: false, errors: bad.length ? bad : ['반 수가 맞지 않습니다'] };
+    var r = write(CLASSES, { v: 1, list: list.map(tidyClass) });
+    if (r.ok && store.cls) store.useClass(store.cls.id);
+    return r;
+  };
+  /* 이 반을 지금 반으로: store.K 의 키가 이 반(과 이 반 과목의 은행) 것으로 바뀐다 */
+  store.useClass = function (cid) {
+    var list = store.classes(), c = list.filter(function (x) { return x.id === cid; })[0] || list[0];
+    var ks = store.keysOf(c.id);
+    K.state = ks.state; K.config = ks.config; K.tick = ks.tick; K.bank = store.bankKey(c.subject);
+    store.cls = c;
+    Object.keys(KEY_NAMES).forEach(function (k) { delete KEY_NAMES[k]; });
+    KEY_NAMES[CLASSES] = '반 목록';
+    list.forEach(function (x) {
+      var k = store.keysOf(x.id);
+      KEY_NAMES[k.state] = '진행 중인 게임 — ' + x.name;
+      KEY_NAMES[k.config] = '게임 설정 — ' + x.name;
+    });
+    Object.keys(SUBJECTS).forEach(function (sub) { KEY_NAMES[store.bankKey(sub)] = '문제 은행 수정본 — ' + SUBJECTS[sub]; });
+    return c;
+  };
+  /* 이 컴퓨터에서 마지막으로 고른 반(게임 화면이 기억한다) */
+  store.getLast = function () {
+    var v = null;
+    try { v = localStorage.getItem(LAST); } catch (e) { v = null; }
+    return CLASS_IDS.indexOf(v) >= 0 ? v : null;
+  };
+  store.setLast = function (cid) { try { localStorage.setItem(LAST, cid); } catch (e) { /* 다음 번에는 처음 반으로 열린다 */ } };
+  /* 같은 은행을 쓰는 반 이름들 */
+  store.bankUsers = function (subject) {
+    return store.classes().filter(function (c) { return c.subject === subject; }).map(function (c) { return c.name; });
+  };
+  /* 진행 상태 한 줄 요약(읽기만 한다. 손상돼 있어도 여기서는 손대지 않는다) */
+  store.summarize = function (s) {
+    if (!isObj(s) || !Array.isArray(s.teams) || !s.teams.length) return { empty: true, text: '저장된 게임 없음' };
+    var story = window.SL_STORY, E = SL.engine, sid = isObj(s.cur) && s.cur.stageId ? s.cur.stageId : (E && E.ORDER[s.stageIdx]) || 's1';
+    var st = story && story.stages[sid], when = '';
+    if (num(s.at) && s.at > 0) {
+      var d = new Date(s.at);
+      when = ' · ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' 저장';
+    }
+    return { empty: false, teams: s.teams.length, text: s.teams.length + '팀 · ' + (st ? st.no + ' ' + st.name : sid) + (s.screen === 'results' ? ' (끝남)' : '') + when };
+  };
+  store.peek = function (cid) {
+    var raw = null;
+    try { raw = localStorage.getItem(store.keysOf(cid).state); } catch (e) { raw = null; }
+    if (!raw) return store.summarize(null);
+    try { return store.summarize(JSON.parse(raw)); } catch (e) { return { empty: true, text: '저장 데이터 손상(관리 화면에서 확인)' }; }
+  };
+  /* 은행 상태: 편집했는지(=저장된 수정본이 있는지), 문제 수 */
+  store.bankInfo = function (subject) {
+    var raw = null, n = 0;
+    try { raw = localStorage.getItem(store.bankKey(subject)); } catch (e) { raw = null; }
+    if (raw) { try { var a = JSON.parse(raw); n = Array.isArray(a) ? a.length : 0; } catch (e) { n = 0; } }
+    else n = store.defaultBank().length;
+    return { custom: raw != null, count: n, size: raw ? raw.length : 0 };
+  };
+
+  /* ── 반 기록을 파일로 옮기기(교실마다 컴퓨터가 다를 때) ──
+   * 파일: { app:'science-league', kind:'class-backup', v:1, at, classes:[{id,name,color,subject,state,config}], banks:{mech|research: 문제 배열 또는 null} }
+   * state/config/bank 가 null 이면 "저장된 것이 없음(기본값)" — 가져오면 그 자리도 기본값으로 돌아간다. */
+  function rawJSON(key, label) {
+    var raw = localStorage.getItem(key);
+    if (raw == null || raw === '') return null;
+    try { return JSON.parse(raw); } catch (e) { throw new Error('「' + label + '」 저장 데이터가 손상되어 내보낼 수 없습니다. 관리 화면을 새로 열어 알림을 확인해 주세요'); }
+  }
+  store.exportBackup = function (cids) {
+    var out = { app: 'science-league', kind: 'class-backup', v: 1, at: new Date().toISOString(), classes: [], banks: {} };
+    cids.forEach(function (cid) {
+      var c = store.classOf(cid), ks = store.keysOf(cid);
+      if (!c) return;
+      out.classes.push({ id: c.id, name: c.name, color: c.color, subject: c.subject,
+        state: rawJSON(ks.state, '진행 중인 게임 — ' + c.name), config: rawJSON(ks.config, '게임 설정 — ' + c.name) });
+      if (!(c.subject in out.banks)) out.banks[c.subject] = rawJSON(store.bankKey(c.subject), '문제 은행 — ' + SUBJECTS[c.subject]);
+    });
+    return out;
+  };
+  /* 가져오기 파일 검사. 하나라도 틀리면 errors 에 이유를 담고 plan 은 null(아무것도 바꾸지 않는다) */
+  store.checkBackup = function (data) {
+    var errors = [];
+    function fail(why) { return { errors: [why], plan: null }; }
+    if (Array.isArray(data) || (isObj(data) && Array.isArray(data.questions))) return fail('이 파일은 반 기록이 아니라 문제 은행 파일입니다. [데이터 · 초기화] 탭의 「문제 은행 내보내기 / 가져오기」에서 가져오세요.');
+    if (!isObj(data) || data.app !== 'science-league') return fail('SCIENCE LEAGUE 관리 화면에서 내보낸 반 기록 파일이 아닙니다(다른 프로그램이나 다른 게임의 파일).');
+    if (data.kind !== 'class-backup') return fail('반 기록 파일이 아닙니다 (kind: ' + JSON.stringify(data.kind) + ')');
+    if (data.v !== 1) return fail('이 게임과 다른 버전에서 만든 파일입니다 (v: ' + JSON.stringify(data.v) + '). 같은 버전의 게임에서 내보낸 파일을 써 주세요.');
+    if (!Array.isArray(data.classes) || !data.classes.length) return fail('파일에 반이 하나도 없습니다');
+    if (!isObj(data.banks)) return fail('파일에 문제 은행 정보(banks)가 없습니다');
+    var seen = {}, plan = { at: typeof data.at === 'string' ? data.at : '', classes: [], banks: {} };
+    data.classes.forEach(function (c, i) {
+      var who = (i + 1) + '번째 반' + (isObj(c) && typeof c.name === 'string' ? '(' + c.name.slice(0, NAME_MAX) + ')' : '');
+      classErrors(c).forEach(function (why) { errors.push(who + ': ' + why); });
+      if (!isObj(c)) return;
+      if (seen[c.id]) errors.push(who + ': 반 번호 ' + c.id + ' 가 두 번 들어 있습니다');
+      seen[c.id] = true;
+      var st = c.state;
+      if (st != null) {
+        if (!(isObj(st) && st.v === 1 && Array.isArray(st.teams))) errors.push(who + ': 진행 상태(state) 형식이 맞지 않습니다');
+        else { try { store.fixState(SL.clone(st)); } catch (e) { errors.push(who + ': 진행 상태를 읽을 수 없습니다 (' + e.message + ')'); } }
+      }
+      if (c.config != null && !isObj(c.config)) errors.push(who + ': 게임 설정(config) 형식이 맞지 않습니다');
+      plan.classes.push(c);
+    });
+    Object.keys(data.banks).forEach(function (sub) {
+      var b = data.banks[sub];
+      if (!SUBJECTS[sub]) { errors.push('문제 은행: 알 수 없는 과목 ' + JSON.stringify(sub)); return; }
+      if (b === null) { plan.banks[sub] = null; return; }
+      var r = store.validateImport(b);
+      r.errors.slice(0, 40).forEach(function (why) { errors.push('「' + SUBJECTS[sub] + '」 문제 은행: ' + why); });
+      if (r.errors.length > 40) errors.push('「' + SUBJECTS[sub] + '」 문제 은행: … 외 ' + (r.errors.length - 40) + '건');
+      plan.banks[sub] = r.list;
+    });
+    if (errors.length) return { errors: errors, plan: null };
+    plan.classes = plan.classes.map(function (c) { return { id: c.id, name: c.name.trim(), color: c.color.toLowerCase(), subject: c.subject, state: c.state || null, config: c.config || null }; });
+    return { errors: [], plan: plan };
+  };
+  function revOf(key) {
+    try { var m = /"rev":(\d+)/.exec(localStorage.getItem(key) || ''); return m ? Number(m[1]) : -1; } catch (e) { return -1; }
+  }
+  /* 가져오기 적용. pick = { classes:['c1',…], banks:['mech',…] } — 고른 것만 덮어쓴다.
+   * 덮어쓰기 전 값은 키 이름 + '.bak' 에 남긴다. 중간에 하나라도 실패하면(저장 공간 등) 전부 원래대로 되돌린다. */
+  store.applyBackup = function (plan, pick) {
+    var writes = [], reg = store.classes(), touchReg = false;
+    (pick.classes || []).forEach(function (cid) {
+      var c = plan.classes.filter(function (x) { return x.id === cid; })[0];
+      if (!c) return;
+      var ks = store.keysOf(cid), st = c.state ? SL.clone(c.state) : null;
+      // 게임 창이 이 반을 열고 있어도 가져온 것을 "더 새로운 저장"으로 받아들이게 저장 번호를 올린다
+      if (st) st.rev = Math.max(num(st.rev) ? st.rev : 0, revOf(ks.state)) + 1;
+      writes.push({ key: ks.state, val: st ? JSON.stringify(st) : null, bak: true });
+      writes.push({ key: ks.config, val: c.config ? JSON.stringify(c.config) : null, bak: true });
+      writes.push({ key: ks.tick, val: null, bak: false });
+      reg = reg.map(function (x) { return x.id === cid ? { id: cid, name: c.name, color: c.color, subject: c.subject } : x; });
+      touchReg = true;
+    });
+    (pick.banks || []).forEach(function (sub) {
+      if (!(sub in plan.banks)) return;
+      writes.push({ key: store.bankKey(sub), val: plan.banks[sub] ? JSON.stringify(plan.banks[sub]) : null, bak: true });
+    });
+    if (touchReg) writes.push({ key: CLASSES, val: JSON.stringify({ v: 1, list: reg }), bak: true });
+    if (!writes.length) return { ok: false, error: new Error('고른 것이 없습니다') };
+    var snap = {}, baks = [];
+    function remember(k) { if (!(k in snap)) { var v = localStorage.getItem(k); snap[k] = v; } }
+    try {
+      writes.forEach(function (w) { remember(w.key); if (w.bak) remember(w.key + '.bak'); });
+      writes.forEach(function (w) {
+        var cur = snap[w.key];
+        if (w.bak && cur != null && cur !== w.val) { localStorage.setItem(w.key + '.bak', cur); baks.push(w.key + '.bak'); }
+      });
+      writes.forEach(function (w) { if (w.val == null) localStorage.removeItem(w.key); else localStorage.setItem(w.key, w.val); });
+      localStorage.setItem(PROBE, new Array(RESERVE + 1).join('x')); localStorage.removeItem(PROBE);
+    } catch (e) {
+      try { localStorage.removeItem(PROBE); } catch (e2) { /* 무시 */ }
+      // 원래대로: 먼저 모두 지워 자리를 비운 뒤, 원래 있던 값만 다시 쓴다(원래 값은 원래 들어가 있었으므로 들어간다)
+      Object.keys(snap).forEach(function (k) { try { localStorage.removeItem(k); } catch (e3) { /* 무시 */ } });
+      Object.keys(snap).forEach(function (k) { if (snap[k] != null) { try { localStorage.setItem(k, snap[k]); } catch (e4) { /* 무시 */ } } });
+      return { ok: false, error: e };
+    }
+    writes.forEach(function (w) { delete kept[w.key]; delete fixedRaw[w.key]; });
+    cache.raw = undefined; cache.val = null;
+    if (store.cls) store.useClass(store.cls.id);
+    return { ok: true, baks: baks };
+  };
+
+  store.useClass('c1'); // 고르기 전에도 키가 비지 않게(게임 화면·관리 화면이 곧 알맞은 반으로 바꾼다)
 
   SL.store = store;
 })();

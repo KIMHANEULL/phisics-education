@@ -707,8 +707,11 @@
     }
     body.appendChild(h('h4', '기타'));
     body.appendChild(h('div.t-row',
-      tbtn('🗂 관리 화면 열기 (문제·설정)', function () { window.open('admin.html', 'sl-admin'); }, 'wide'),
+      tbtn('🗂 관리 화면 열기 (문제·설정)', function () { window.open('admin.html?c=' + encodeURIComponent(SL.store.cls.id), 'sl-admin'); }, 'wide'),
       tbtn('⌂ 타이틀로', function () { ui.toggleTeacher(false); SL.go(function () { SL.atTitle = true; }); }, 'wide')));
+    var cb = tbtn('🏫 반 바꾸기 — 지금: ' + SL.esc(SL.store.cls.name), function () { ui.toggleTeacher(false); ui.closeModal(); SL.classpick.open(true); }, 'wide');
+    cb.setAttribute('data-act', 'class-switch');
+    body.appendChild(h('div.t-row', cb));
     body.appendChild(h('p.t-note', '관리 화면에서 바꾼 점수·문제·설정은 이 화면에 바로 반영됩니다.'));
     root.appendChild(body);
     body.scrollTop = keepScroll;

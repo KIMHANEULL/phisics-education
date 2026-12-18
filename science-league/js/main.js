@@ -2,6 +2,9 @@
 (function () {
   var SL = window.SL, E = SL.engine, ui = SL.ui;
 
+  // 반: 이 탭에서 고른 반이 있으면 그 반, 없으면 마지막으로 고른 반으로 열고 고르기 화면을 띄운다(아래 맨 끝)
+  var first = SL.classpick.initial();
+  SL.store.useClass(first.id);
   SL.state = SL.store.loadState();
   if (!SL.state) {
     // 저장된 게임이 없거나 읽지 못했다. 손상된 원문이 제자리에 남아 있을 수 있으므로 저장 번호는 그보다 크게 잡는다(새 저장이 "낡은 것"으로 버려지지 않게)
@@ -16,7 +19,7 @@
    * 나중에 열린 창은 저장하지 않고 "이어받기 / 닫기"만 보여 준다. 이어받으면 먼저 창이 물러난다. */
   var LOCK = SL.store.LOCK, myId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8), FRESH = 4000;
   function readLock() { try { return JSON.parse(localStorage.getItem(LOCK) || 'null'); } catch (e) { return null; } }
-  function beat() { try { localStorage.setItem(LOCK, JSON.stringify({ id: myId, t: Date.now() })); } catch (e) { /* 저장 공간 문제는 저장 경고가 알린다 */ } }
+  function beat() { try { localStorage.setItem(LOCK, JSON.stringify({ id: myId, t: Date.now(), cls: SL.store.cls.id })); } catch (e) { /* 저장 공간 문제는 저장 경고가 알린다 */ } }
   function lockBox(show) {
     var box = document.getElementById('lockwarn');
     box.innerHTML = ''; box.className = show ? 'show' : '';
@@ -141,6 +144,14 @@
       return;
     }
     if (SL.store.readonly) return;
+    if (e.key === SL.store.CLASSES) {
+      // 관리 화면에서 반 이름·색·과목을 바꿨다: 이름표를 다시 칠하고, 과목이 바뀌었으면 그 과목의 은행을 쓴다
+      var bank0 = K.bank;
+      SL.store.useClass(SL.store.cls.id); SL.classpick.paintTag();
+      SL.classpick.refresh();
+      if (K.bank !== bank0) SL.render();
+      return;
+    }
     if (e.key === K.state || e.key === null) {
       var s = SL.store.loadState();
       if (!s) { SL.state = E.newState(); SL.state.rev = Math.max(0, SL.store.storedRev()); SL.atTitle = true; SL.hud.reset(); }
@@ -156,4 +167,6 @@
   });
 
   SL.render();
+  SL.classpick.paintTag();
+  if (first.ask) SL.classpick.open(false);
 })();

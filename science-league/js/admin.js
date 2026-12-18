@@ -11,6 +11,66 @@
   var composing = false;   // 한글 조합 중
   var pendingSync = false; // 조합이 끝나면 다시 그릴 것이 있음
   var pairDraft = null;    // 대진 변경 드롭다운에서 고르던 값 {base, ids} — 다시 그려도 지워지지 않게
+  var classImport = null;  // 반 기록 가져오기에서 거부된 이유 {head, lines[]}
+
+  /* ── 반: 이 화면이 어느 반을 편집하는지 ──
+   * 고르는 순서: 주소의 ?c=(게임 창 교사 메뉴에서 열면 그 반) → 이 창에서 마지막으로 고른 반 → 지금 열려 있는 게임 창의 반 → 이 컴퓨터에서 마지막으로 고른 반 */
+  var ADMIN_SS = 'sl.admin.class', FRESH = 4000;
+  function gameLock() {
+    try { var l = JSON.parse(localStorage.getItem(store.LOCK) || 'null'); return l && typeof l.t === 'number' && Date.now() - l.t < FRESH ? l : null; } catch (e) { return null; }
+  }
+  (function () {
+    var ids = store.CLASS_IDS, want = null, m = /[?&]c=([^&#]+)/.exec(location.search);
+    if (m) { try { want = decodeURIComponent(m[1]); } catch (e) { want = null; } }
+    if (ids.indexOf(want) < 0) { try { want = sessionStorage.getItem(ADMIN_SS); } catch (e) { want = null; } }
+    if (ids.indexOf(want) < 0) { var l = gameLock(); want = l && l.cls; }
+    if (ids.indexOf(want) < 0) want = store.getLast() || ids[0];
+    store.useClass(want);
+    try { sessionStorage.setItem(ADMIN_SS, store.cls.id); } catch (e) { /* 무시 */ }
+  })();
+  function setClass(cid) {
+    store.useClass(cid);
+    try { sessionStorage.setItem(ADMIN_SS, cid); } catch (e) { /* 무시 */ }
+    try { if (location.search) history.replaceState(null, '', location.pathname); } catch (e) { /* 주소는 그대로 둔다 */ }
+    filter = { stage: '', cat: '', text: '' }; importErrors = null; pairDraft = null; SL.state = null;
+    render();
+    msg('「' + store.cls.name + '」 편집으로 바꿨습니다');
+  }
+  /* 맨 위 반 띠: 편집 중인 반(크게) · 과목 · 은행을 같이 쓰는 반 · 게임 창의 반 */
+  function renderClassBar() {
+    var bar = document.getElementById('classbar'), c = store.cls;
+    bar.innerHTML = ''; bar.style.setProperty('--cc', c.color);
+    var sel = h('select', { 'aria-label': '편집할 반', 'data-act': 'class-select' }, store.classes().map(function (x) { return h('option', { value: x.id, selected: x.id === c.id }, x.name); }));
+    sel.addEventListener('change', function () { setClass(sel.value); });
+    var users = store.bankUsers(c.subject);
+    bar.appendChild(h('span.cb-l', '편집 중인 반'));
+    bar.appendChild(sel);
+    bar.appendChild(h('span.cb-info', store.SUBJECTS[c.subject] + ' · 문제 은행: ' + (users.length > 1 ? users.join(' · ') + ' 공용' : '이 반 전용')));
+    bar.appendChild(h('span.cb-game', { 'data-game-class': '' }));
+    if (!document.getElementById('gamewarn')) bar.parentNode.appendChild(h('div#gamewarn', { role: 'alert' }));
+    lastGame = null; updateGameStatus();
+  }
+  /* 게임 창이 어느 반인지: 게임 창이 1.5초마다 적는 잠금 키(sl.lock.v1)의 cls 를 본다. 바뀐 때만 다시 그린다 */
+  var lastGame = null;
+  function updateGameStatus() {
+    var l = gameLock(), g = l && store.classOf(l.cls), c = store.cls;
+    var key = (g ? g.id + '|' + g.name : '-') + '|' + c.id;
+    if (key === lastGame) return;
+    lastGame = key;
+    var tag = document.querySelector('[data-game-class]'), warn = document.getElementById('gamewarn');
+    if (tag) tag.textContent = g ? '게임 창: 「' + g.name + '」' : '게임 창: 열려 있지 않음';
+    if (!warn) return;
+    warn.innerHTML = '';
+    warn.hidden = !(g && g.id !== c.id);
+    if (warn.hidden) return;
+    warn.appendChild(h('span', '⚠ 게임 창은 「' + g.name + '」인데, 이 화면은 「' + c.name + '」을(를) 편집 중입니다. 여기서 바꾸는 점수·진행·설정은 지금 게임 화면에 나타나지 않습니다.'));
+    warn.appendChild(B('「' + SL.esc(g.name) + '」 편집으로 바꾸기', function () { setClass(g.id); }, 'pri sm', { 'data-act': 'class-follow' }));
+  }
+  setInterval(updateGameStatus, 2000);
+  function copyNote() {
+    return h('div.copy-note', { 'data-copy-note': '' }, '과제연구 문제가 아직 역학과 에너지 문제 복사본이에요. 「과학과제연구」 반을 골라 [문제 은행] 탭에서 고치면, 그때부터 역학과 에너지 은행과 따로 저장됩니다.');
+  }
+  function bankLabel() { return '「' + store.SUBJECTS[store.cls.subject] + '」 문제 은행'; }
 
   /* ── 공통 ── */
   var msgTimer = null;
@@ -96,12 +156,13 @@
     var y = window.scrollY;
     rendering = true;
     try {
+      renderClassBar();
       main.innerHTML = '';
       // 손상된 저장 데이터를 버리고 열었다면 알린다(확인을 누를 때까지 남는다)
       store.getBank(); store.getConfig(); if (tab !== 'live') store.loadState();
       store.notices().forEach(function (n) { main.appendChild(h('div.notice', { 'data-notice': n.key }, store.noticeText(n))); });
       if (store.notices().length) main.appendChild(h('div.bar', B('알림 확인 (지우기)', function () { store.clearNotices(); render(); }, 'sm', { 'data-act': 'notice-ok' })));
-      ({ bank: renderBank, config: renderConfig, live: renderLive, data: renderData })[tab]();
+      ({ bank: renderBank, config: renderConfig, live: renderLive, data: renderData, classes: renderClasses })[tab]();
     } finally { rendering = false; }
     window.scrollTo(0, y);
   }
@@ -116,8 +177,10 @@
       var all = bank.filter(function (q) { return q.stage === s; });
       stats.appendChild(h('span', STAGE_NAMES[s] + ' — 켜짐 ' + all.filter(function (q) { return q.enabled; }).length + ' / 전체 ' + all.length));
     });
-    main.appendChild(h('h2', '문제 은행 ', h('span.tag' + (store.bankIsCustom() ? '.cus' : ''), store.bankIsCustom() ? '이 브라우저에 저장된 수정본 사용 중' : (store.usingFallback() ? '더미 문제 (data/questions.js 없음)' : '기본 문제 (data/questions.js)'))));
-    main.appendChild(h('p.help', '여기서 고친 내용은 이 브라우저에만 저장됩니다. 다른 PC로 옮기려면 [데이터 · 초기화] 탭에서 내보내기를 쓰세요.'));
+    var research = store.cls.subject === 'research', users = store.bankUsers(store.cls.subject);
+    main.appendChild(h('h2', bankLabel() + ' ', h('span.tag' + (store.bankIsCustom() ? '.cus' : ''), store.bankIsCustom() ? '이 브라우저에 저장된 수정본 사용 중' : (store.usingFallback() ? '더미 문제 (data/questions.js 없음)' : research ? '역학과 에너지 기본 문제 복사본 (data/questions.js)' : '기본 문제 (data/questions.js)'))));
+    main.appendChild(h('p.help', { 'data-bank-users': '' }, '이 은행을 쓰는 반: ' + users.join(', ') + (users.length > 1 ? ' — 여기서 고치면 이 반들에 모두 적용됩니다.' : '.') + ' 고친 내용은 이 브라우저에만 저장됩니다. 다른 PC로 옮기려면 [반 관리 · 옮기기] 탭을 쓰세요.'));
+    if (research && !store.bankIsCustom()) main.appendChild(copyNote());
     main.appendChild(stats);
 
     var stageSel = h('select', { 'aria-label': '스테이지 필터' }, h('option', { value: '' }, '모든 스테이지'),
@@ -355,7 +418,7 @@
       });
       return i;
     }
-    main.appendChild(h('h2', '게임 설정'));
+    main.appendChild(h('h2', '게임 설정 — ' + store.cls.name));
     main.appendChild(h('p.help', '바꾸면 바로 저장됩니다. 미션 구성은 다음에 그 스테이지에 입장할 때, 능력 횟수는 다음 새 게임부터 적용됩니다(진행 중인 게임은 [진행 관리]에서 팀별로 조정).'));
 
     var rules = h('div.panel', h('h3', '규칙'));
@@ -420,8 +483,8 @@
       });
       main.appendChild(p);
     });
-    main.appendChild(B('설정을 기본값으로 되돌리기', function () {
-      if (!confirm('게임 설정을 기본값으로 되돌릴까요?')) return;
+    main.appendChild(B('이 반 설정을 기본값으로 되돌리기', function () {
+      if (!confirm('「' + store.cls.name + '」의 게임 설정을 기본값으로 되돌릴까요? 다른 반 설정은 그대로입니다.')) return;
       store.resetConfig(); msg('기본 설정으로 되돌렸습니다'); render();
     }, 'danger'));
   }
@@ -430,7 +493,7 @@
   var SCREEN_NAMES = { prologue: '프롤로그', setup: '탐험대 결성', map: '월드맵', intro: '스테이지 인트로', mission: '미션 진행 중', clear: '스테이지 클리어', bracket: '대진표', match: '맞대결', reveal: '우승 발표', ending: '엔딩', results: '최종 결과' };
   function renderLive() {
     var S = SL.state = store.loadState();
-    main.appendChild(h('h2', '진행 관리'));
+    main.appendChild(h('h2', '진행 관리 — ' + store.cls.name));
     if (!S || !S.teams.length) {
       main.appendChild(h('div.panel', '진행 중인 게임이 없습니다. 게임 화면에서 [새 게임] → 탐험대 결성까지 마치면 여기에 나타납니다.'));
       return;
@@ -577,11 +640,159 @@
     main.appendChild(tp);
   }
 
+  /* ════════ 반 관리 · 파일로 옮기기 ════════ */
+  function renderClasses() {
+    main.appendChild(h('h2', '반 관리'));
+    main.appendChild(h('p.help', '반마다 팀·점수·진행 위치·되돌리기 기록·게임 설정이 따로 저장됩니다. 문제 은행은 과목마다 하나입니다(역학과 에너지 반들은 같은 은행을 함께 씁니다). 반 이름과 색은 게임 화면 위 반 이름표와 테두리에 나옵니다.'));
+    var p = h('div.panel');
+    store.classes().forEach(function (c, i) {
+      var name = h('input', { type: 'text', value: c.name, maxlength: store.NAME_MAX, 'aria-label': (i + 1) + '번째 반 이름', 'data-class-name': c.id, 'data-k': 'cname|' + c.id });
+      bindCommit(name, function () {
+        var v = name.value.trim();
+        if (!v) { msg('반 이름은 비울 수 없습니다. 원래 이름으로 되돌렸습니다.', true); return render(); }
+        saveClassField(c.id, { name: v.slice(0, store.NAME_MAX) });
+      });
+      var color = h('input', { type: 'color', value: c.color, 'aria-label': c.name + ' 색', 'data-class-color': c.id });
+      color.addEventListener('change', function () { saveClassField(c.id, { color: color.value }); });
+      var subj = h('select', { 'aria-label': c.name + ' 과목', 'data-class-subject': c.id }, Object.keys(store.SUBJECTS).map(function (k) { return h('option', { value: k, selected: c.subject === k }, store.SUBJECTS[k]); }));
+      subj.addEventListener('change', function () {
+        var to = subj.value;
+        if (!confirm('「' + c.name + '」의 과목을 「' + store.SUBJECTS[to] + '」(으)로 바꿀까요?\n\n이 반은 앞으로 「' + store.SUBJECTS[to] + '」 문제 은행을 씁니다. 두 은행의 문제와 이 반의 진행 기록은 그대로 남습니다.')) return render();
+        saveClassField(c.id, { subject: to });
+      });
+      p.appendChild(h('div.row.class-row', { style: '--cc:' + c.color, 'data-class-row': c.id },
+        h('label.l', (i + 1) + '번째 반'), name, color, subj, h('span.tag', { 'data-class-state': c.id }, store.peek(c.id).text),
+        c.id === store.cls.id ? h('span.tag.cus', '지금 편집 중') : B('이 반 편집하기', function () { setClass(c.id); }, 'sm', { 'data-class-edit': c.id })));
+    });
+    main.appendChild(p);
+
+    var bp = h('div.panel', h('h3', '문제 은행 (과목마다 하나)'));
+    Object.keys(store.SUBJECTS).forEach(function (sub) {
+      var info = store.bankInfo(sub), users = store.bankUsers(sub);
+      bp.appendChild(h('div.row', { 'data-bank-info': sub }, h('label.l', store.SUBJECTS[sub]),
+        h('span', (info.custom ? '이 브라우저에 저장된 수정본 ' : sub === 'research' ? '역학과 에너지 기본 문제 복사본 ' : '기본 문제(data/questions.js) ') + info.count + '문제'),
+        h('span.tag', '쓰는 반: ' + (users.length ? users.join(', ') : '없음'))));
+      if (sub === 'research' && !info.custom) bp.appendChild(copyNote());
+    });
+    main.appendChild(bp);
+
+    var mp = h('div.panel', h('h3', '파일로 옮기기 — 교실마다 컴퓨터가 다를 때'),
+      h('p.help', '이 컴퓨터에서 반 기록을 파일로 내려받아 USB·드라이브로 옮긴 뒤, 다른 컴퓨터의 이 화면에서 [가져오기]를 누르세요. 파일에는 진행 상태(팀·점수·진행 위치·되돌리기 기록), 게임 설정, 반 이름·색·과목, 그 반이 쓰는 문제 은행이 들어갑니다.'),
+      h('p.privacy', '파일에 학생 이름·학번은 없지만 팀 이름과 점수가 들어 있습니다. 팀 이름에 학생 이름을 썼다면 공용 폴더·메신저에 올리지 마세요.'));
+    var file = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', 'data-f': 'class-import-file' });
+    file.addEventListener('change', function () {
+      var f0 = file.files[0];
+      if (!f0) return;
+      var fr = new FileReader();
+      function fail(lines, head) { classImport = { head: head, lines: lines }; file.value = ''; msg(head, true); render(); }
+      fr.onerror = function () { fail([], '가져오기 실패: 파일을 읽을 수 없습니다 — 아무것도 바꾸지 않았습니다'); };
+      fr.onload = function () {
+        var data, res;
+        file.value = '';
+        // 파일 내용은 실행하지 않는다(JSON.parse 만). 검사에서 하나라도 걸리면 아무것도 바꾸지 않는다
+        try { data = JSON.parse(String(fr.result).replace(/^\uFEFF/, '')); }
+        catch (e) { return fail([], '가져오기 실패: JSON 파일이 아닙니다 — 아무것도 바꾸지 않았습니다'); }
+        res = store.checkBackup(data);
+        if (res.errors.length) return fail(res.errors, '가져오기 실패: 이 파일은 가져올 수 없습니다(' + res.errors.length + '건) — 아무것도 바꾸지 않았습니다');
+        classImport = null;
+        openImport(res.plan, f0.name);
+      };
+      fr.readAsText(f0);
+    });
+    mp.appendChild(h('div.bar',
+      B('「' + SL.esc(store.cls.name) + '」만 내보내기', function () { exportClasses([store.cls.id]); }, 'pri', { 'data-act': 'class-export' }),
+      B('세 반 모두 내보내기', function () { exportClasses(store.CLASS_IDS.slice()); }, '', { 'data-act': 'class-export-all' }),
+      h('label.b', { 'data-act': 'class-import' }, '가져오기 (내보낸 반 기록 파일)', file)));
+    mp.appendChild(h('p.help', '가져오기 전에 무엇을 덮어쓰는지 보여 주고 확인을 받습니다. 덮어쓰기 전의 상태는 백업(.bak)으로 남겨 [데이터 · 초기화] 탭 아래 백업 목록에 보입니다. 파일이 틀렸거나 이 게임의 반 기록 파일이 아니면 아무것도 바꾸지 않습니다.'));
+    if (classImport) {
+      var box = h('div.import-errors', { 'data-class-import-errors': '' }, h('b', classImport.head));
+      var ul = h('ol');
+      classImport.lines.slice(0, 40).forEach(function (l) { ul.appendChild(h('li', l)); });
+      if (classImport.lines.length) box.appendChild(ul);
+      if (classImport.lines.length > 40) box.appendChild(h('p', '… 외 ' + (classImport.lines.length - 40) + '건'));
+      box.appendChild(B('닫기', function () { classImport = null; render(); }, 'sm'));
+      mp.appendChild(box);
+    }
+    main.appendChild(mp);
+  }
+  function saveClassField(cid, patch) {
+    var list = store.classes().map(function (x) { return x.id === cid ? Object.assign({}, x, patch) : x; });
+    var r = store.saveClasses(list);
+    if (!r.ok) msg('저장하지 못했습니다 — ' + (r.errors ? r.errors[0] : '브라우저 저장 공간이 부족합니다'), true);
+    else msg('저장했습니다');
+    render();
+  }
+  function stamp() {
+    var d = new Date();
+    function p2(n) { return String(n).padStart(2, '0'); }
+    return d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes());
+  }
+  function exportClasses(ids) {
+    var data;
+    try { data = store.exportBackup(ids); } catch (e) { return msg('내보내지 못했습니다 — ' + e.message, true); }
+    var label = ids.length > 1 ? '전체' : store.classOf(ids[0]).name;
+    // 파일 이름은 영문·숫자만(한글 파일 이름을 받지 못하는 브라우저·USB 가 있다). 어느 반인지는 가져올 때 확인 창에 나온다
+    download('science-league-' + (ids.length > 1 ? 'all-classes' : 'class-' + ids[0]) + '-' + stamp() + '.json', JSON.stringify(data, null, 1));
+    msg('내려받았습니다: ' + (ids.length > 1 ? '세 반 모두' : '「' + label + '」'));
+  }
+  /* 가져오기 확인 창: 무엇을 무엇으로 덮어쓰는지 보여 주고, 고른 것만 덮어쓴다 */
+  var impDlg = h('dialog#impdlg', { 'aria-label': '반 기록 가져오기' });
+  document.body.appendChild(impDlg);
+  function openImport(plan, fname) {
+    impDlg.innerHTML = '';
+    var box = h('div.imp'), checks = [];
+    box.appendChild(h('h2', '가져오기 전에 확인해 주세요'));
+    var when = plan.at ? new Date(plan.at) : null;
+    box.appendChild(h('p.help', '파일: ' + fname + (when && !isNaN(when) ? ' · 내보낸 때: ' + when.toLocaleString('ko-KR') : '') + ' — 체크한 것만 이 컴퓨터의 기록을 덮어씁니다.'));
+    plan.classes.forEach(function (c) {
+      var local = store.classOf(c.id), changes = [];
+      if (local.name !== c.name) changes.push('반 이름 「' + local.name + '」 → 「' + c.name + '」');
+      if (local.color !== c.color) changes.push('반 색 ' + local.color + ' → ' + c.color);
+      if (local.subject !== c.subject) changes.push('과목 ' + store.SUBJECTS[local.subject] + ' → ' + store.SUBJECTS[c.subject]);
+      var chk = h('input', { type: 'checkbox', checked: true, 'data-imp-class': c.id });
+      checks.push(chk);
+      box.appendChild(h('label.item', { style: 'border-left:10px solid ' + c.color }, chk, h('div',
+        h('b', '「' + local.name + '」 자리 — 진행 상태 · 게임 설정 · 되돌리기 기록'),
+        h('div.now', '지금 이 컴퓨터: ' + store.peek(c.id).text + (localStorage.getItem(store.keysOf(c.id).config) ? ' · 설정 수정본 있음' : ' · 기본 설정')),
+        h('div.file', '파일의 것으로: ' + store.summarize(c.state).text + (c.config ? ' · 설정 수정본' : ' · 기본 설정')),
+        changes.length ? h('div.file', changes.join(' / ')) : null)));
+    });
+    Object.keys(plan.banks).forEach(function (sub) {
+      var info = store.bankInfo(sub), b = plan.banks[sub], users = store.bankUsers(sub);
+      var chk = h('input', { type: 'checkbox', checked: true, 'data-imp-bank': sub });
+      checks.push(chk);
+      box.appendChild(h('label.item', chk, h('div',
+        h('b', '「' + store.SUBJECTS[sub] + '」 문제 은행' + (users.length ? ' (이 컴퓨터에서 쓰는 반: ' + users.join(', ') + ' — 함께 바뀝니다)' : '')),
+        h('div.now', '지금 이 컴퓨터: ' + (info.custom ? '수정본 ' + info.count + '문제' : (sub === 'research' ? '역학과 에너지 기본 문제 복사본 ' : '기본 문제 ') + info.count + '문제')),
+        h('div.file', '파일의 것으로: ' + (b ? '수정본 ' + b.length + '문제' : '기본 문제(수정하지 않은 상태)')))));
+    });
+    box.appendChild(h('p.help', '덮어쓰기 전 지금 상태는 백업(.bak)으로 남깁니다([데이터 · 초기화] 탭 아래 백업 목록). 저장 공간이 모자라면 아무것도 바꾸지 않습니다.'));
+    box.appendChild(h('div.foot',
+      B('취소', function () { impDlg.close(); msg('가져오지 않았습니다'); }, '', { 'data-act': 'imp-cancel' }),
+      B('체크한 것 덮어쓰기', function () {
+        var pick = { classes: [], banks: [] };
+        checks.forEach(function (x) {
+          if (!x.checked) return;
+          if (x.hasAttribute('data-imp-class')) pick.classes.push(x.getAttribute('data-imp-class'));
+          else pick.banks.push(x.getAttribute('data-imp-bank'));
+        });
+        if (!pick.classes.length && !pick.banks.length) return msg('덮어쓸 것을 하나 이상 체크해 주세요.', true);
+        var r = store.applyBackup(plan, pick);
+        impDlg.close();
+        if (!r.ok) { msg('가져오지 못했습니다 — 브라우저 저장 공간이 부족합니다. 아무것도 바꾸지 않았습니다. 백업이나 그림이 큰 문제를 지운 뒤 다시 해 보세요.', true); return render(); }
+        SL.state = null;
+        msg('가져왔습니다 — 반 ' + pick.classes.length + '개, 문제 은행 ' + pick.banks.length + '개' + (r.baks.length ? ' (덮어쓰기 전 상태 백업 ' + r.baks.length + '개)' : ''));
+        render();
+      }, 'pri', { 'data-act': 'imp-apply' })));
+    impDlg.appendChild(box);
+    impDlg.showModal();
+  }
+
   /* ════════ 데이터 · 초기화 ════════ */
   function renderData() {
-    main.appendChild(h('h2', '데이터 · 초기화'));
-    var p1 = h('div.panel', h('h3', '문제 은행 내보내기 / 가져오기'),
-      h('p.help', 'JSON 파일로 저장해 두었다가 다른 PC·브라우저에서 가져올 수 있습니다. 그림(dataURL)도 함께 들어갑니다.'));
+    main.appendChild(h('h2', '데이터 · 초기화 — ' + store.cls.name));
+    var p1 = h('div.panel', h('h3', bankLabel() + ' 내보내기 / 가져오기'),
+      h('p.help', 'JSON 파일로 저장해 두었다가 다른 PC·브라우저에서 가져올 수 있습니다. 그림(dataURL)도 함께 들어갑니다. 가져오면 ' + bankLabel() + '(쓰는 반: ' + store.bankUsers(store.cls.subject).join(', ') + ')이 바뀝니다. 반 기록 전체를 옮기려면 [반 관리 · 옮기기] 탭을 쓰세요.'));
     var file = h('input', { type: 'file', accept: '.json,.js,application/json,text/javascript', style: 'display:none', 'data-f': 'import-file' });
     file.addEventListener('change', function () {
       var f0 = file.files[0];
@@ -597,7 +808,7 @@
         res = store.validateImport(data);
         if (res.errors.length) return fail(res.errors, '가져오기 실패: 문제가 있는 문항 ' + res.errors.length + '건 — 아무것도 가져오지 않았습니다');
         importErrors = null;
-        var ok = confirm('문제 ' + res.list.length + '개를 가져옵니다. 지금 문제 은행을 이것으로 바꿀까요?');
+        var ok = confirm('문제 ' + res.list.length + '개를 가져옵니다. 지금 ' + bankLabel() + '을 이것으로 바꿀까요?');
         file.value = ''; // 취소해도 같은 파일을 다시 고를 수 있게
         if (!ok) return render();
         if (saveBank(res.list)) { msg('문제 ' + res.list.length + '개를 가져왔습니다'); render(); }
@@ -605,7 +816,7 @@
       fr.readAsText(f0);
     });
     p1.appendChild(h('div.bar',
-      B('JSON 내보내기', function () { download('science-league-questions.json', JSON.stringify(store.getBank(), null, 2)); }, 'pri', { 'data-act': 'export' }),
+      B('JSON 내보내기', function () { download('science-league-questions' + (store.cls.subject === 'research' ? '-research' : '') + '.json', JSON.stringify(store.getBank(), null, 2)); }, 'pri', { 'data-act': 'export' }),
       B('questions.js 형식으로 내보내기', function () {
         download('questions.js', '/* SCIENCE LEAGUE 문제 은행 (관리 화면에서 내보냄) */\nwindow.SL_QUESTIONS = ' + JSON.stringify(store.getBank(), null, 2) + ';\n', 'text/javascript');
       }),
@@ -623,25 +834,25 @@
     }
     main.appendChild(p1);
 
-    main.appendChild(h('div.panel', h('h3', '문제 은행 기본값으로 되돌리기'),
-      h('p.help', '이 브라우저에 저장된 수정본을 지우고 data/questions.js 의 문제로 돌아갑니다. ' + (store.bankIsCustom() ? '(지금 수정본 사용 중)' : '(지금 기본 문제 사용 중)')),
+    main.appendChild(h('div.panel', h('h3', bankLabel() + ' 기본값으로 되돌리기'),
+      h('p.help', '이 브라우저에 저장된 수정본을 지우고 data/questions.js 의 문제로 돌아갑니다' + (store.cls.subject === 'research' ? '(과제연구 은행은 다시 역학과 에너지 문제 복사본이 됩니다)' : '') + '. 다른 과목의 은행은 그대로입니다. ' + (store.bankIsCustom() ? '(지금 수정본 사용 중)' : '(지금 기본 문제 사용 중)')),
       B('문제 은행 기본값으로', function () {
-        if (!confirm('관리 화면에서 고친 문제가 모두 사라집니다. 기본값으로 되돌릴까요?')) return;
+        if (!confirm(bankLabel() + '에서 고친 문제가 모두 사라집니다. 기본값으로 되돌릴까요?')) return;
         store.resetBank(); msg('기본 문제로 되돌렸습니다'); render();
       }, 'danger', store.bankIsCustom() ? { 'data-act': 'bank-reset' } : { disabled: '' })));
 
-    main.appendChild(h('div.panel', h('h3', '게임 초기화'),
-      h('p.help', '진행 중인 게임(팀·점수·진행 위치)을 지웁니다. 문제 은행과 설정은 그대로 둡니다. 게임 창은 타이틀로 돌아갑니다.'),
+    main.appendChild(h('div.panel', h('h3', '게임 초기화 — ' + store.cls.name),
+      h('p.help', '「' + store.cls.name + '」의 진행 중인 게임(팀·점수·진행 위치·되돌리기 기록)을 지웁니다. 다른 반 기록, 문제 은행과 설정은 그대로 둡니다. 게임 창이 이 반이면 타이틀로 돌아갑니다.'),
       B('게임 초기화', function () {
-        if (!confirm('진행 중인 게임을 지울까요? 되돌릴 수 없습니다.')) return;
+        if (!confirm('「' + store.cls.name + '」의 진행 중인 게임을 지울까요? 되돌릴 수 없습니다.\n(다른 반 기록은 그대로입니다)')) return;
         store.clearState(); msg('게임을 초기화했습니다'); render();
       }, 'danger', { 'data-act': 'game-reset' })));
 
     // 손상돼서 따로 남겨 둔 데이터(백업·제자리에 남은 원문). 있을 때만 보인다
     var left = store.leftovers();
     if (left.length) {
-      var lp = h('div.panel', { 'data-leftovers': '' }, h('h3', '손상된 데이터 백업'),
-        h('p.help', '저장 데이터가 손상되어 읽지 못했을 때 원문을 남겨 둔 것입니다. 게임에는 쓰이지 않지만 저장 공간을 차지합니다. 복구할 일이 없으면 지워 주세요.'));
+      var lp = h('div.panel', { 'data-leftovers': '' }, h('h3', '백업 데이터 (손상된 원문 · 가져오기 전 상태)'),
+        h('p.help', '저장 데이터가 손상되어 읽지 못했을 때의 원문, 또는 반 기록 파일을 가져오면서 덮어쓰기 전 상태를 남겨 둔 것입니다(모든 반). 게임에는 쓰이지 않지만 저장 공간을 차지합니다. 복구할 일이 없으면 지워 주세요.'));
       left.forEach(function (x) {
         lp.appendChild(h('div.row', h('label.l', x.name), h('span.tag', x.key + ' · 약 ' + Math.max(1, Math.round(x.size / 1024)) + 'KB'),
           B(x.kind === 'bak' ? '백업 지우기' : '손상된 원문 지우기', function () {
@@ -654,7 +865,7 @@
     }
     var used = store.usage(), bakSize = left.reduce(function (a, x) { return a + x.size; }, 0);
     main.appendChild(h('p.help', { 'data-usage': '' }, '브라우저 저장 공간 사용량: 약 ' + Math.round(used / 1024) + 'KB' +
-      (bakSize ? ' (이 가운데 손상된 데이터(백업·원문) 약 ' + Math.round(bakSize / 1024) + 'KB)' : '') + ' · 브라우저 한도는 보통 5MB 안팎'));
+      (bakSize ? ' (이 가운데 백업·손상된 원문 약 ' + Math.round(bakSize / 1024) + 'KB)' : '') + ' · 브라우저 한도는 보통 5MB 안팎'));
   }
 
   // 게임 창에서 바뀐 내용 반영. 입력 중이던 칸은 값과 포커스(커서 위치)를 그대로 두고 나머지를 새로 그린다.
@@ -680,7 +891,9 @@
   }
   window.addEventListener('storage', function (e) {
     var K = store.K;
-    if (e.key !== null && e.key !== K.state && e.key !== K.bank && e.key !== K.config && e.key !== 'sl.notice.v1') return;
+    if (e.key === store.LOCK) { updateGameStatus(); return; } // 게임 창의 반이 바뀌었을 수 있다(바뀐 때만 다시 그림)
+    if (e.key !== null && e.key !== K.state && e.key !== K.bank && e.key !== K.config && e.key !== 'sl.notice.v1' && e.key !== store.CLASSES) return;
+    if (e.key === store.CLASSES || e.key === null) store.useClass(store.cls.id); // 반 이름·과목이 바뀌었으면 키를 다시 맞춘다
     // 한글을 조합하는 중에는 그 칸을 다시 쓰지 않는다(조합이 깨진다). 조합이 끝나면 그때 반영한다
     if (composing) { pendingSync = true; return; }
     syncFromStorage();

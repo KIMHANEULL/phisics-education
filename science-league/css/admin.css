@@ -64,3 +64,29 @@ dialog::backdrop { background: rgba(10, 8, 40, .6); }
 .import-errors { background: #fff7ed; border: 2px solid #c2410c; border-radius: 12px; padding: 12px 16px; margin-top: 10px; color: #7c2d12; }
 .import-errors ol { margin: 8px 0; padding-left: 0; list-style: none; max-height: 420px; overflow: auto; font-weight: 400; font-size: 15px; }
 .import-errors li { padding: 3px 0; border-bottom: 1px dashed #fdba74; }
+
+/* ── 반 구분 ── */
+header { flex-wrap: wrap; row-gap: 8px; }
+#classbar { flex-basis: 100%; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 16px; border-radius: 12px; background: var(--cc, #4b46a8); color: #fff; border: 3px solid #fff; }
+#classbar .cb-l { font-size: 16px; opacity: .9; }
+#classbar select { font-size: 26px; font-weight: 800; padding: 6px 12px; border: 3px solid #17124f; border-radius: 10px; min-width: 330px; }
+#classbar .cb-info { font-size: 15px; font-weight: 400; background: rgba(0, 0, 0, .25); border-radius: 8px; padding: 4px 10px; }
+#classbar .cb-game { margin-left: auto; font-size: 15px; background: #fff; color: #17124f; border-radius: 8px; padding: 4px 10px; }
+#gamewarn { flex-basis: 100%; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; background: #fde047; color: #7f1d1d; border: 3px solid #b91c1c; border-radius: 12px; padding: 10px 16px; font-size: 19px; }
+#gamewarn[hidden] { display: none; }
+.copy-note { background: #fef3c7; border: 2px solid #d97706; color: #78350f; border-radius: 12px; padding: 10px 16px; margin: 6px 0 12px; }
+.class-row { border-left: 14px solid var(--cc, #999); }
+.class-row input[type=color] { width: 64px; height: 42px; padding: 2px; border: 2px solid #b9b5e3; border-radius: 8px; background: #fff; }
+.class-row input[type=text] { min-width: 260px; }
+.class-row .cur { background: #17124f; color: #fff; }
+.imp { padding: 22px 26px; }
+.imp h2 { margin-top: 0; }
+.imp .item { display: flex; gap: 12px; align-items: flex-start; border: 2px solid #d5d2ee; border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; }
+.imp .item b { display: block; }
+.imp .item .now, .imp .item .file { font-weight: 400; font-size: 15px; }
+.imp .item .file { color: #166534; }
+.imp .item .now { color: #7f1d1d; }
+.privacy { background: #eef2ff; border: 2px solid #6366f1; border-radius: 10px; padding: 8px 14px; font-size: 15px; font-weight: 400; color: #312e81; }
+.imp .foot { display: flex; gap: 10px; justify-content: flex-end; position: sticky; bottom: 0; background: #fff; padding: 12px 0 0; border-top: 1px solid #e4e2f5; }
+nav { flex-wrap: wrap; } nav button { white-space: nowrap; padding: 10px 14px; }
+@media (max-width: 760px) { header { top: auto; } #classbar select { min-width: 0; width: 100%; } } /* 휴대폰: 머리 띠가 화면을 다 가리지 않게 따라오지 않는다 */
