@@ -22,7 +22,7 @@ window.SL_CONFIG = {
       { id: 's2-reaction', type: 'reaction', name: '반응 속도', on: true }
     ],
     s3: [
-      { id: 's3-quiz', type: 'quiz', name: '역학과 에너지 퀴즈', on: true, count: 6 }
+      { id: 's3-quiz', type: 'quiz', name: '역학과 에너지 퀴즈', nameBySubject: { research: '탐구 퀴즈' }, on: true, count: 6 } // nameBySubject: 과목별로 다르게 보일 이름
     ],
     s4: [
       { id: 's4-ten', type: 'ten', name: '정확히 10초', on: true },

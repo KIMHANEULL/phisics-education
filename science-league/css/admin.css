@@ -93,3 +93,6 @@ nav { flex-wrap: wrap; } nav button { white-space: nowrap; padding: 10px 14px; }
 .imp .fixes { background: #fff7ed; border: 1px solid #fdba74; border-radius: 8px; padding: 6px 10px; margin-top: 6px; font-size: 14px; font-weight: 400; color: #7c2d12; }
 .imp .fixes ul { margin: 4px 0 0; padding-left: 18px; }
 .imp .wipe { margin-top: 6px; color: #fff; background: #b91c1c; border-radius: 8px; padding: 6px 10px; font-size: 15px; }
+.rnew-note { background: #dcfce7; border: 2px solid #16a34a; color: #14532d; border-radius: 12px; padding: 10px 16px; margin: 6px 0 12px; }
+.rnew-note .b { margin-left: 4px; }
+.tmi-copy { margin: 4px 0 10px; }

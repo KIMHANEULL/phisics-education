@@ -4,7 +4,7 @@
  *   1반(c1)      sl.state.v1      sl.config.v1      sl.tick.v1
  *   2반(c2)      sl.state.v1@c2   sl.config.v1@c2   sl.tick.v1@c2
  *   과제연구(c3) sl.state.v1@c3   sl.config.v1@c3   sl.tick.v1@c3
- *   은행: 역학과 에너지 sl.bank.v1 / 과학과제연구 sl.bank.v1@research (편집하기 전에는 저장하지 않고 data/questions.js 를 그대로 쓴다)
+ *   은행: 역학과 에너지 sl.bank.v1 / 과학과제연구 sl.bank.v1@research (편집하기 전에는 저장하지 않고 data/questions.js · data/questions-research.js 를 그대로 쓴다)
  * 반 구분이 생기기 전의 한 벌 저장(sl.state.v1 · sl.config.v1 · sl.bank.v1)은 그 자리가 그대로 「1반」·「역학과 에너지 은행」이 된다.
  * 복사하거나 지우는 단계가 없으므로 옮기다 실패해서 기록을 잃는 일이 없다.
  * store.K 는 지금 고른 반의 키로 바뀐다(useClass). 다른 파일은 store.K.state 처럼 늘 이것을 통해 키를 본다. */
@@ -65,7 +65,7 @@
       try { bak = localStorage.getItem(key + '.bak'); raw = localStorage.getItem(key); } catch (e) { /* 무시 */ }
       if (bak != null) out.push({ key: key + '.bak', name: KEY_NAMES[key] + ' — 손상 백업', size: bak.length, kind: 'bak' });
       if (raw != null && kept[key] === raw) out.push({ key: key, name: KEY_NAMES[key] + ' (손상된 원문)', size: raw.length, kind: 'kept' });
-      [['.import.bak', '가져오기 전 상태', 'import'], ['.newgame.bak', '새 게임 전 진행', 'newgame']].forEach(function (x) {
+      [['.import.bak', '가져오기 전 상태', 'import'], ['.newgame.bak', '새 게임 전 진행', 'newgame'], ['.prev.bak', '바꾸기 전 문제', 'prev']].forEach(function (x) {
         var v = null;
         try { v = localStorage.getItem(key + x[0]); } catch (e) { v = null; }
         if (v != null) out.push({ key: key + x[0], base: key, name: KEY_NAMES[key] + ' — ' + x[1], size: v.length, kind: x[2], restorable: true });
@@ -80,6 +80,7 @@
     var raw = localStorage.getItem(bakKey), v;
     try { v = JSON.parse(raw); } catch (e) { return { ok: false, why: '백업이 손상되어 읽을 수 없습니다' }; }
     var cur = localStorage.getItem(x.base);
+    if (/^sl\.bank\./.test(x.base) && !Array.isArray(v)) return { ok: false, why: '문제 은행 형식이 아닙니다' };
     if (/^sl\.state\./.test(x.base)) {
       if (!(isObj(v) && v.v === 1 && Array.isArray(v.teams))) return { ok: false, why: '진행 상태 형식이 아닙니다' };
       store.fixState(v);
@@ -319,7 +320,7 @@
   store.getConfig = function () {
     var d = store.defaultConfig();
     var c = read(K.config, isObj);
-    if (!c) return d;
+    if (!c) return nameMissions(d);
     c = store.cleanConfig(c);
     ['abilityUses', 'winsNeeded', 'magnetAmount', 'bonusAmount', 'stoneSeconds', 'finalItemPoints'].forEach(function (k) {
       if (num(c[k])) d[k] = c[k];
@@ -338,8 +339,16 @@
         if (m.mode && (o.mode === 'digital' || o.mode === 'real')) m.mode = o.mode; // 진행 방식(디지털/실물)
       });
     });
+    nameMissions(d);
     return d;
   };
+  /* 이 반 과목의 미션 이름으로(게임이 스테이지에 들어갈 때 이 이름을 진행 상태에 복사한다) */
+  function nameMissions(d) {
+    if (isObj(d.missions)) Object.keys(d.missions).forEach(function (sid) {
+      (d.missions[sid] || []).forEach(function (m) { m.name = store.missionName(m); });
+    });
+    return d;
+  }
   store.saveConfig = function (c) { return write(K.config, c); };
   store.resetConfig = function () { localStorage.removeItem(K.config); };
 
@@ -440,7 +449,7 @@
     if (!txt) throw new Error('빈 파일입니다');
     var body = txt;
     if (txt[0] !== '[' && txt[0] !== '{') {
-      var m = /^(?:\/\*[\s\S]*?\*\/\s*)?window\.SL_QUESTIONS\s*=\s*/.exec(txt);
+      var m = /^(?:\/\*[\s\S]*?\*\/\s*)?window\.SL_QUESTIONS(?:_RESEARCH)?\s*=\s*/.exec(txt);
       if (!m) throw new Error('JSON 파일이 아닙니다');
       body = txt.slice(m[0].length).replace(/;\s*$/, '');
     }
@@ -467,12 +476,101 @@
     return cache.val;
   };
   store.bankIsCustom = function () { store.getBank(); return cache.custom; };
-  store.defaultBank = function () {
-    var src = Array.isArray(window.SL_QUESTIONS) && window.SL_QUESTIONS.length ? window.SL_QUESTIONS : FALLBACK;
-    return src.map(store.normQ);
+  /* 기본 문제(수정본이 없을 때 쓰는 것). 과목마다:
+   *   mech     data/questions.js (SL_QUESTIONS)
+   *   research data/questions-research.js (SL_QUESTIONS_RESEARCH). 파일이 없으면 예전처럼 SL_QUESTIONS 복사본
+   * 둘 다 없으면 더미. data/tmi-local.js(SL_TMI_LOCAL, 저장소에 올리지 않는 선생님 파일)가 있으면 S1 TMI 문항을 그것으로 바꾼다 */
+  function arr(x) { return Array.isArray(x) && x.length ? x : null; }
+  function curSubject() { return store.cls ? store.cls.subject : 'mech'; }
+  store.defaultSource = function (subject) {
+    var sub = subject || curSubject();
+    if (sub === 'research' && arr(window.SL_QUESTIONS_RESEARCH)) return 'research';
+    if (arr(window.SL_QUESTIONS)) return sub === 'research' ? 'mech-copy' : 'mech';
+    return 'dummy';
+  };
+  function isTmi(q) { return q.stage === 's1' && q.category === 'TMI'; }
+  /* 선생님 TMI 파일의 문항(형식이 하나라도 틀리면 쓰지 않는다). 과제연구 은행에서는 id 앞에 r- 를 붙인다 */
+  store.localTmi = function (subject) {
+    var a = arr(window.SL_TMI_LOCAL);
+    if (!a || a.some(function (q) { return store.checkQ(q).length || q.stage !== 's1'; })) return null;
+    return a.map(function (q, i) {
+      var o = store.normQ(q, i);
+      if (subject === 'research' && !/^r-/.test(o.id)) o.id = 'r-' + o.id;
+      return o;
+    });
+  };
+  /* S1 TMI 문항만 tmi 로 바꾼다(첫 TMI 문항 자리에 넣는다. TMI 가 없으면 맨 앞) */
+  store.replaceTmi = function (bank, tmi) {
+    var at = -1, out = [];
+    bank.forEach(function (q) { if (isTmi(q)) { if (at < 0) at = out.length; } else out.push(q); });
+    Array.prototype.splice.apply(out, [at < 0 ? 0 : at, 0].concat(tmi.map(function (q) { return SL.clone(q); })));
+    return out;
+  };
+  store.defaultBank = function (subject) {
+    var sub = subject || curSubject(), src = store.defaultSource(sub);
+    var list = (src === 'research' ? window.SL_QUESTIONS_RESEARCH : src === 'dummy' ? FALLBACK : window.SL_QUESTIONS).map(store.normQ);
+    var tmi = src === 'dummy' ? null : store.localTmi(sub);
+    return tmi ? store.replaceTmi(list, tmi) : list;
   };
   store.usingFallback = function () {
-    return !store.bankIsCustom() && !(Array.isArray(window.SL_QUESTIONS) && window.SL_QUESTIONS.length);
+    return !store.bankIsCustom() && store.defaultSource() === 'dummy';
+  };
+  /* 다른 과목 은행(수정본이 있으면 그것, 없으면 기본 문제)을 읽기만 한다 */
+  store.bankOf = function (subject) {
+    var raw = null, a = null;
+    try { raw = localStorage.getItem(store.bankKey(subject)); } catch (e) { raw = null; }
+    if (raw) { try { a = JSON.parse(raw); } catch (e) { a = null; } }
+    return Array.isArray(a) ? a.map(store.normQ) : store.defaultBank(subject);
+  };
+  /* 지금 은행의 S1 TMI 문항을 다른 과목 은행의 S1 TMI 문항으로 바꾼다(지금 은행은 .prev.bak 에 남긴다) */
+  store.copyTmiFrom = function (fromSubject) {
+    var sub = curSubject();
+    var tmi = store.bankOf(fromSubject).filter(isTmi).map(function (q) {
+      var o = SL.clone(q), base = String(o.id).replace(/^r-/, '');
+      o.id = sub === 'research' ? 'r-' + base : base;
+      return o;
+    });
+    if (!tmi.length) return { ok: false, why: '가져올 TMI 문항이 없습니다' };
+    var cur = store.getBank(), ids = {};
+    cur.forEach(function (q) { if (!isTmi(q)) ids[q.id] = 1; });
+    tmi.forEach(function (q) { var n = 2, b = q.id; while (ids[q.id]) q.id = b + '-' + n++; ids[q.id] = 1; });
+    store.backupBank();
+    var r = store.saveBank(store.replaceTmi(cur, tmi));
+    r.count = tmi.length;
+    return r;
+  };
+  /* 바꾸기 전 은행을 .prev.bak 에(수정본이 없었으면 기본 문제를 그대로 적는다) */
+  store.backupBank = function () {
+    var raw = bankRaw();
+    try { localStorage.setItem(K.bank + '.prev.bak', raw != null ? raw : JSON.stringify(store.getBank())); return true; } catch (e) { return false; }
+  };
+  /* 과제연구 새 기본 문제 알림: 과제연구 수정본이 있고 questions-research.js 가 있으며 아직 확인하지 않았을 때 */
+  var RNEW = 'sl.researchnew.v1';
+  store.researchNewPending = function () {
+    if (!arr(window.SL_QUESTIONS_RESEARCH) || !store.bankInfo('research').custom) return false;
+    try { return localStorage.getItem(RNEW) == null; } catch (e) { return false; }
+  };
+  store.dismissResearchNew = function () { try { localStorage.setItem(RNEW, String(Date.now())); } catch (e) { /* 무시 */ } };
+  /* 과제연구 수정본을 .prev.bak 에 남기고 새 기본 문제로 */
+  store.useResearchDefault = function () {
+    var key = store.bankKey('research'), raw = null;
+    try { raw = localStorage.getItem(key); } catch (e) { raw = null; }
+    try { if (raw != null) localStorage.setItem(key + '.prev.bak', raw); } catch (e) { return { ok: false, why: '저장 공간이 부족해 백업하지 못했습니다 — 바꾸지 않았습니다' }; }
+    try { localStorage.removeItem(key); } catch (e) { /* 무시 */ }
+    store.dismissResearchNew();
+    cache.raw = undefined; cache.val = null;
+    return { ok: true };
+  };
+  /* 미션 이름: 과목별 이름(config 미션의 nameBySubject)이 있으면 그것. 진행 상태에 복사된 미션({id,name})을 넣어도 된다 */
+  store.missionName = function (m, subject) {
+    if (!m) return '';
+    var sub = subject || curSubject(), C = window.SL_CONFIG, def = null;
+    if (C && isObj(C.missions)) Object.keys(C.missions).forEach(function (sid) {
+      (C.missions[sid] || []).forEach(function (x) { if (x.id === m.id) def = x; });
+    });
+    var by = def && isObj(def.nameBySubject) ? def.nameBySubject : isObj(m.nameBySubject) ? m.nameBySubject : null;
+    if (by && typeof by[sub] === 'string' && by[sub]) return by[sub];
+    return String(m.name || (def && def.name) || '');
   };
   /* 은행 저장. 저장 뒤 진행 상태를 쓸 여유(RESERVE)가 남지 않으면 되돌리고 거부한다 */
   store.saveBank = function (arr) {
@@ -604,7 +702,7 @@
     try { raw = localStorage.getItem(store.bankKey(subject)); } catch (e) { raw = null; }
     if (raw) { try { a = JSON.parse(raw); } catch (e) { a = null; } }
     if (Array.isArray(a)) return { custom: true, count: a.length, size: raw.length };
-    return { custom: false, count: store.defaultBank().length, size: 0, broken: raw != null };
+    return { custom: false, count: store.defaultBank(subject).length, size: 0, broken: raw != null, source: store.defaultSource(subject) };
   };
 
   /* ── 반 기록을 파일로 옮기기(교실마다 컴퓨터가 다를 때) ──
