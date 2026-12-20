@@ -121,6 +121,7 @@
     $('hud').style.display = HUD_SCREENS[name] ? '' : 'none';
     $('gear').style.display = (name === 'title') ? 'none' : '';
     sideRender(name);
+    if (SL.tutorial) SL.tutorial.watch(name); // [tutorial hook]
   };
   /* 오류 화면: 교사 메뉴에 기대지 않고 스스로 빠져나갈 수 있는 버튼을 둔다 */
   var crashAt = {}; // 같은 자리에서 오류가 난 횟수([타이틀로]→[이어 하기]로 되돌아온 경우를 알려 주려고)
@@ -724,6 +725,7 @@
     var cb = tbtn('🏫 반 바꾸기 — 지금: ' + SL.esc(SL.store.cls.name), function () { ui.toggleTeacher(false); ui.closeModal(); SL.classpick.open(true); }, 'wide');
     cb.setAttribute('data-act', 'class-switch');
     body.appendChild(h('div.t-row', cb));
+    if (SL.tutorial) body.appendChild(h('div.t-row', SL.tutorial.teacherBtn(tbtn))); // [tutorial hook]
     body.appendChild(h('p.t-note', '관리 화면에서 바꾼 점수·문제·설정은 이 화면에 바로 반영됩니다.'));
     root.appendChild(body);
     body.scrollTop = keepScroll;

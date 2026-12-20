@@ -1,0 +1,126 @@
+/* 게임 방법(튜토리얼) + 처음 한 번 말풍선 — js/tutorial.js */
+#tut { position: absolute; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; background: rgba(4, 2, 18, .82); animation: ttFade .25s; }
+.tt-box { --c: #a5b4fc; --d: #12062e; width: 1720px; height: 960px; box-sizing: border-box; display: flex; flex-direction: column; padding: 26px 46px 30px; border-radius: 48px; border: 8px solid var(--ink, #12062e);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 34%, #1b1458), #0f0a38 70%); box-shadow: 0 0 0 7px var(--c), 0 18px 0 7px rgba(0, 0, 0, .45); animation: ttPop .32s cubic-bezier(.2, 1.5, .4, 1); }
+.tt-head { display: flex; align-items: center; justify-content: space-between; }
+.tt-tag { font-size: 34px; color: #fff; background: var(--d); border: 5px solid var(--ink, #12062e); border-radius: 40px; padding: 6px 28px 10px; }
+.tt-skip { font-size: 34px; padding: 12px 34px 16px; border-radius: 40px; border: 4px solid rgba(255, 255, 255, .6); background: rgba(0, 0, 0, .25); color: #fff; }
+.tt-main { flex: 1; display: flex; gap: 40px; min-height: 0; margin-top: 14px; }
+.tt-host { width: 420px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 20px; }
+.tt-host .rig, .tt-host img { width: 380px; height: 470px; animation: ttBob 2.4s ease-in-out infinite; }
+.tt-hname { margin-top: 8px; font-size: 44px; color: #fff; background: var(--c); border: 5px solid var(--ink, #12062e); border-radius: 40px; padding: 4px 34px 10px; text-shadow: 0 3px 0 var(--ink, #12062e); }
+.tt-right { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.tt-title { margin: 4px 0 14px; font-family: var(--fd); font-weight: 400; font-size: 84px; color: #fde047; text-shadow: 0 6px 0 var(--ink, #12062e); line-height: 1.05; }
+.tt-art { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .08); border: 5px dashed rgba(255, 255, 255, .3); border-radius: 36px; padding: 20px; }
+.tt-lines { margin-top: 18px; }
+.tt-lines p { margin: 6px 0; font-size: 46px; line-height: 1.3; color: #fff; word-break: keep-all; text-shadow: 0 3px 0 var(--ink, #12062e); }
+.tt-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
+.tt-nav { width: 170px; height: 110px; border-radius: 60px; border: 6px solid var(--ink, #12062e); background: linear-gradient(#ffe66d, #f5b700); color: var(--ink, #12062e); box-shadow: 0 8px 0 var(--ink, #12062e); display: flex; align-items: center; justify-content: center; }
+.tt-nav svg { width: 62px; height: 62px; }
+.tt-nav.prev { background: linear-gradient(#e0e7ff, #a5b4fc); }
+.tt-nav:disabled { opacity: .3; }
+.tt-nav.go { width: 260px; font-size: 52px; }
+.tt-nav:active { transform: translateY(6px); box-shadow: 0 2px 0 var(--ink, #12062e); }
+.tt-dots { display: flex; gap: 18px; }
+.tt-dots i { width: 26px; height: 26px; border-radius: 50%; background: rgba(255, 255, 255, .3); border: 4px solid var(--ink, #12062e); }
+.tt-dots i.on { background: #fde047; transform: scale(1.25); }
+.tt-qi { display: inline-flex; vertical-align: middle; margin: -4px 10px 0 0; }
+
+/* 그림 공통 */
+.tt-ico { display: inline-flex; width: 56px; height: 56px; flex: none; }
+.tt-ico svg { width: 100%; height: 100%; }
+.tt-ico.big { width: 130px; height: 130px; }
+.tt-d { display: flex; align-items: center; justify-content: center; gap: 46px; width: 100%; height: 100%; color: #fff; }
+.tt-d small { font-size: 30px; color: #e0e7ff; }
+
+/* 팀 카드 흉내 */
+.tt-plate { --c: #888; --d: #222; position: relative; display: flex; align-items: center; gap: 14px; width: 440px; height: 130px; box-sizing: border-box; padding: 8px 16px; border-radius: 30px; border: 5px solid var(--ink, #12062e); background: linear-gradient(var(--c), var(--d)); box-shadow: 0 7px 0 var(--ink, #12062e); }
+.tt-plate.m-o { box-shadow: 0 0 0 6px #22c55e, 0 7px 0 6px var(--ink, #12062e); }
+.tt-plate.m-x { box-shadow: 0 0 0 6px #ef4444, 0 7px 0 6px var(--ink, #12062e); }
+.tt-rank { position: absolute; left: -12px; top: -20px; width: 50px; height: 50px; border-radius: 50%; background: #fff; color: var(--ink, #12062e); border: 5px solid var(--ink, #12062e); display: flex; align-items: center; justify-content: center; font-size: 30px; }
+.tt-ppic { width: 100px; height: 112px; flex: none; }
+.tt-ppic .rig, .tt-ppic img, .tt-ab-pic .rig, .tt-ab-pic img, .tp-pic .rig, .tp-pic img { width: 100%; height: 100%; }
+.tt-pinfo { flex: 1; min-width: 0; }
+.tt-pname { font-size: 32px; }
+.tt-pscore { display: flex; align-items: center; gap: 6px; font-size: 40px; }
+.tt-pscore .tt-ico { width: 38px; height: 38px; }
+.tt-pside { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.tt-abil { display: flex; align-items: center; gap: 4px; background: rgba(0, 0, 0, .3); border-radius: 20px; padding: 2px 8px; }
+.tt-abil .tt-ico { width: 44px; height: 44px; }
+.tt-abil.can { box-shadow: 0 0 0 4px #fde047, 0 0 22px #fde047; }
+.tt-pips { display: flex; gap: 4px; }
+.tt-pips i { width: 14px; height: 14px; border-radius: 50%; background: #fde047; border: 2px solid var(--ink, #12062e); }
+.tt-items { display: flex; gap: 6px; }
+.tt-item { display: inline-flex; background: #fff; border-radius: 14px; border: 3px solid var(--ink, #12062e); padding: 2px; }
+.tt-item .tt-ico { width: 40px; height: 40px; }
+.tt-item.tap { box-shadow: 0 0 0 5px #fde047; animation: ttPulse 1s ease-in-out infinite; }
+
+/* 1 참여 방법 */
+.tt-board { width: 520px; height: 340px; box-sizing: border-box; background: #fff; border: 14px solid #475569; border-radius: 22px; box-shadow: 0 10px 0 var(--ink, #12062e); transform: rotate(-4deg); display: flex; flex-direction: column; }
+.tt-board-top { font-size: 30px; color: #475569; padding: 6px 18px; }
+.tt-board-ink { flex: 1; display: flex; align-items: center; justify-content: center; font-family: var(--fd); font-size: 110px; color: #2563eb; }
+.tt-join-side { display: flex; flex-direction: column; gap: 34px; }
+.tt-say, .tt-nohand { position: relative; display: flex; align-items: center; gap: 18px; font-size: 42px; }
+.tt-say .tt-ico, .tt-nohand .tt-ico { width: 100px; height: 100px; }
+.tt-nohand .tt-ico.over { position: absolute; left: 0; top: 0; }
+
+/* 2 점수 */
+.tt-score { gap: 40px; flex-wrap: wrap; }
+.tt-markwrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.tt-stamp { position: absolute; right: -20px; top: -40px; width: 96px; height: 96px; border-radius: 50%; border: 6px solid var(--ink, #12062e); display: flex; align-items: center; justify-content: center; font-family: var(--fd); font-size: 66px; }
+.tt-stamp.o { background: #22c55e; } .tt-stamp.x { background: #ef4444; }
+.tt-plus { display: flex; align-items: center; gap: 8px; font-family: var(--fd); font-size: 90px; color: #fde047; text-shadow: 0 5px 0 var(--ink, #12062e); animation: ttBob 1.6s ease-in-out infinite; }
+.tt-plus .tt-ico { width: 96px; height: 96px; }
+
+/* 3 능력 */
+.tt-abils { gap: 22px; }
+.tt-ab { --c: #888; --d: #222; width: 250px; height: 100%; max-height: 380px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 10px 16px; border-radius: 30px; border: 5px solid var(--ink, #12062e); background: linear-gradient(var(--c), var(--d)); box-shadow: 0 7px 0 var(--ink, #12062e); }
+.tt-ab-pic { width: 150px; height: 170px; }
+.tt-ab > b { font-size: 36px; }
+.tt-ab-row { display: flex; align-items: center; gap: 6px; font-size: 30px; background: rgba(0, 0, 0, .3); border-radius: 20px; padding: 4px 12px; }
+.tt-ab-row .tt-ico { width: 44px; height: 44px; }
+.tt-ab-uses { font-family: var(--fd); font-size: 36px; color: #fde047; }
+
+/* 4 아이템 */
+.tt-tapwrap { position: relative; }
+.tt-finger { position: absolute; right: 26px; bottom: -78px; animation: ttTap 1s ease-in-out infinite; }
+.tt-finger .tt-ico { width: 90px; height: 90px; }
+.tt-itemlist { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 26px; }
+.tt-it { display: flex; align-items: center; gap: 12px; font-size: 36px; background: rgba(0, 0, 0, .3); border-radius: 24px; padding: 10px 18px; }
+.tt-it .tt-ico { width: 64px; height: 64px; }
+
+/* 5 상점 */
+.tt-shopbox { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 44px; }
+.tt-shoprows { display: flex; flex-direction: column; gap: 22px; }
+.tt-buy { display: flex; align-items: center; gap: 16px; font-size: 40px; background: #fff; color: var(--ink, #12062e); border: 5px solid var(--ink, #12062e); border-radius: 26px; padding: 10px 24px; box-shadow: 0 6px 0 var(--ink, #12062e); }
+.tt-buy em { font-style: normal; display: flex; align-items: center; gap: 4px; color: #dc2626; margin-left: auto; padding-left: 20px; }
+.tt-buy em .tt-ico { width: 40px; height: 40px; }
+.tt-down { display: flex; flex-direction: column; align-items: center; font-size: 44px; }
+.tt-down span { font-size: 110px; color: #ef4444; line-height: 1; animation: ttDrop 1.2s ease-in-out infinite; }
+
+/* 6 FINAL */
+.tt-bracket { display: flex; flex-direction: column; gap: 30px; }
+.tt-m { display: flex; align-items: center; gap: 20px; }
+.tt-m i { font-style: normal; font-family: var(--fd); font-size: 46px; color: #f472b6; }
+.tt-seed { min-width: 150px; text-align: center; font-size: 46px; background: #fff; color: var(--ink, #12062e); border: 5px solid var(--ink, #12062e); border-radius: 26px; padding: 8px 20px 12px; box-shadow: 0 6px 0 var(--ink, #12062e); }
+.tt-seed.s1 { background: #fde047; }
+.tt-award { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 48px; }
+.tt-award > span { font-size: 34px; color: #fde047; }
+
+/* ── 말풍선: 누르는 것을 막지 않는다 ── */
+#tut-tip { --c: #a5b4fc; --d: #12062e; position: absolute; left: 50%; top: 104px; z-index: 55; transform: translateX(-50%); pointer-events: none; display: flex; align-items: flex-end; gap: 6px; max-width: 1100px; animation: ttTip .35s cubic-bezier(.2, 1.5, .4, 1); }
+.tp-pic { width: 130px; height: 150px; flex: none; }
+.tp-say { position: relative; background: #fff; color: var(--ink, #12062e); border: 6px solid var(--ink, #12062e); border-radius: 34px; padding: 14px 30px 18px; box-shadow: 0 0 0 5px var(--c), 0 10px 0 5px rgba(0, 0, 0, .4); }
+.tp-say::before { content: ''; position: absolute; left: -26px; bottom: 26px; border: 14px solid transparent; border-right: 18px solid var(--ink, #12062e); }
+.tp-say b { display: block; font-size: 28px; color: var(--d); }
+.tp-say p { margin: 2px 0 0; font-size: 40px; line-height: 1.3; word-break: keep-all; }
+
+@keyframes ttFade { from { opacity: 0; } }
+@keyframes ttPop { from { transform: scale(.85); opacity: 0; } }
+@keyframes ttTip { from { transform: translate(-50%, -30px); opacity: 0; } }
+@keyframes ttBob { 50% { transform: translateY(-12px); } }
+@keyframes ttPulse { 50% { transform: scale(1.12); } }
+@keyframes ttTap { 50% { transform: translate(-10px, -18px); } }
+@keyframes ttDrop { 50% { transform: translateY(14px); } }
+/* 연출 줄이기 */
+.lowfx #tut, .lowfx #tut *, .lowfx #tut-tip, .lowfx #tut-tip * { animation: none !important; transition: none !important; }

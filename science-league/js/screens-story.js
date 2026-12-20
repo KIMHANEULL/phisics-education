@@ -41,6 +41,7 @@
       }, { 'data-act': 'new' }),
       h('div.title-sub', soundBtn, ui.btn('⛶ 전체화면', 'ghost small', function () { ui.fullscreen(); }, { 'data-act': 'full' }))
     );
+    if (SL.tutorial) menu.lastChild.appendChild(SL.tutorial.titleButton()); // [tutorial hook]
     root.appendChild(h('div.title-wrap', logo(), story.creed ? h('div.creed', story.creed) : null, lineup, menu));
     if (canResume) {
       var sid = S.cur ? S.cur.stageId : E.stageId();
@@ -70,6 +71,7 @@
   SL.screens.setup = function (root) {
     if (!draft) draft = { n: 4, teams: [0, 1, 2, 3].map(function (i) { return { name: (i + 1) + '팀', char: null }; }), active: 0, view: 'newdong' };
     var d = draft;
+    if (SL.tutorial) SL.tutorial.auto(); // [tutorial hook]
     function owner(charId) { for (var i = 0; i < d.n; i++) if (d.teams[i].char === charId) return i; return -1; }
     function ready() { for (var i = 0; i < d.n; i++) if (!d.teams[i].char || !d.teams[i].name.trim()) return false; return true; }
     function rerender() { SL.render(); }
