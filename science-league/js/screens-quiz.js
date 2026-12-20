@@ -10,7 +10,7 @@
     var S = SL.state, c = S.cur, st = story.stages[c.stageId];
     var pips = h('div.tb-missions');
     c.missions.forEach(function (m, i) {
-      pips.appendChild(h('span.tb-m', { class: i < c.mIdx ? 'done' : i === c.mIdx ? 'cur' : '' }, m.name));
+      pips.appendChild(h('span.tb-m', { class: i < c.mIdx ? 'done' : i === c.mIdx ? 'cur' : '' }, SL.store.missionName(m)));
     });
     root.appendChild(h('div.topbar', h('div.tb-stage', h('small', st.no), h('b', st.name)), pips));
   };
@@ -34,7 +34,7 @@
     var S = SL.state, c = S.cur, m = E.mission();
     var card = h('div.mcard',
       h('div.mc-no', 'MISSION ' + (c.mIdx + 1) + ' / ' + c.missions.length),
-      h('div.mc-name', m.name),
+      h('div.mc-name', SL.store.missionName(m)),
       opts.sub ? h('div.mc-sub', opts.sub) : null,
       opts.rules ? h('ol.mc-rules', opts.rules.map(function (r) { return h('li', r); })) : null,
       opts.warn ? h('div.mc-warn', opts.warn) : null,
