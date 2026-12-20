@@ -11,6 +11,15 @@ window.SL_CONFIG = {
   finalItemPoints: 30,            // FINAL 입장 때 남은 아이템 1개를 바꿔 주는 조각(0이면 바꾸지 않음)
   useVideo: true,                 // 오프닝·엔딩 영상 재생(영상 파일은 data/assets.js 의 video). false 면 재생하지 않는다
 
+  /* 조각 상점: 스테이지 클리어 뒤(S1~S3) 조각으로 아이템·능력 횟수를 산다. FINAL 직전(S4 뒤)에는 열지 않는다 */
+  shopOn: true,                   // 상점 사용
+  shopPrices: { lens: 60, stone: 40, bonus: 80, magnet: 120, ability: 100 }, // 가격(조각). ability = 능력 +1회
+  shopMagnet: false,              // 에너지 자석도 팔기(너무 세서 기본은 팔지 않음)
+  shopMaxItems: 3,                // 팀당 가질 수 있는 아이템 최대(상점에서 살 때만 막는다)
+  /* 최다 조각상: FINAL 시작 때 조각이 가장 많은 팀(동점이면 모두)은 첫 경기를 1승 안고 시작 */
+  perkOn: true,
+  perkWins: 1,                    // 머리 승수(0~1). 1판 1선승이면 주지 않는다
+
   /* 스테이지별 미션 목록. on:false 면 건너뛴다. quiz 는 count 문항. */
   missions: {
     s1: [

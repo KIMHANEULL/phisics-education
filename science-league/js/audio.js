@@ -178,7 +178,8 @@
       [[72, 0.08], [76, 0.2], [79, 0.32], [84, 0.48]].forEach(function (s) { bell(d, hz(s[0]), t + s[1], 0.12, 0.3); tone(d, hz(s[0]), t + s[1], 0.18, 0.05, 'triangle'); });
       [76, 79, 84].forEach(function (n) { bell(d, hz(n), t + 0.7, 0.09, 0.6); });
     },
-    clear: function (d, t) { [67, 72, 76, 79, 84].forEach(function (n, i) { bell(d, hz(n), t + i * 0.1, 0.12, 0.3); }); }
+    clear: function (d, t) { [67, 72, 76, 79, 84].forEach(function (n, i) { bell(d, hz(n), t + i * 0.1, 0.12, 0.3); }); },
+    register: function (d, t) { noise(d, t, 0.05, 0.05, 2600); bell(d, hz(91), t + 0.05, 0.1, 0.35); bell(d, hz(96), t + 0.12, 0.08, 0.4); } // [shop hook] 상점 구입(계산대 띵)
   };
   /* 짧은 소리는 같은 크기라도 작게 들리므로 소리마다 보정한다(측정값 기준: 가장 큰 소리도 -16 dBFS 아래) */
   var TRIM = { pluck: 1.6, slide: 2.2, settle: 1.8, thud: 2, rim: 2, click: 1.9, type: 2.8, next: 2, tick: 3, tickHot: 2.1, timeup: 1.3, bad: 1.3, mark: 2.2, coin: 1.8, power: 1.5, whoosh: 2.8, crack: 2.5, step: 2.2, go: 1.25, drum: 0.75 };

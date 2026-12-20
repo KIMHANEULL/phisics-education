@@ -138,7 +138,7 @@
   /* ── 진행 상태 ── */
   var LIMITS = { score: 1000000, ability: 10, items: 30 };
   store.LIMITS = LIMITS;
-  var SCREENS = ['prologue', 'setup', 'map', 'intro', 'mission', 'clear', 'bracket', 'match', 'reveal', 'ending', 'results'];
+  var SCREENS = ['prologue', 'setup', 'map', 'intro', 'mission', 'clear', 'shop', 'bracket', 'match', 'reveal', 'ending', 'results'];
   /* 빠졌거나 모양이 틀린 필드를 기본값으로 채운다(화면이 그리다 죽지 않게).
    * fixes(배열)를 주면 무엇을 어떻게 고쳤는지 한 줄씩 담는다 — 조용히 바꾸지 않기 위해(loadState 가 알림으로 보여 준다). */
   store.fixState = function (s, fixes) {
@@ -201,6 +201,9 @@
     if (s.screen === 'intro' && !c) toScreen('map', '스테이지 정보 없음');
     if (s.screen === 'mission' && !(c && c.missions[c.mIdx] && (c.q || c.mini))) { s.cur = null; toScreen('map', '미션 정보 없음'); }
     if (s.screen === 'clear' && !(c && c.clear)) { s.cur = null; toScreen('map', '클리어 정보 없음'); }
+    if (s.screen === 'shop' && !(c && c.clear && c.stageId !== 'final')) { s.cur = null; toScreen('map', '상점 정보 없음'); }
+    // 조각 상점 구입 기록
+    s.shopLog = s.shopLog.filter(function (x) { return isObj(x) && ids.indexOf(x.tid) >= 0 && E.SHOP_KEYS.indexOf(x.key) >= 0 && num(x.price); }).slice(-200);
     // 토너먼트
     var f = s.final, nT = Math.min(4, s.teams.length);
     var wantOrder = nT >= 4 ? ['sf1', 'sf2', 'third', 'final'] : nT === 3 ? ['sf1', 'final'] : ['final'];
@@ -219,8 +222,12 @@
         if (m.winner != null && m.winner !== m.a && m.winner !== m.b) { m.winner = null; note(m.name + ' 승자: 맞지 않아 지움'); }
         if (m.winner === undefined) m.winner = null;
         m.manual = !!m.manual;
+        // 최다 조각상 머리 승: 모양이 틀리면 지운다(승수는 그대로)
+        if (m.perk !== undefined && !(isObj(m.perk) && (m.perk.side === null || m.perk.side === 0 || m.perk.side === 1) && num(m.perk.n) && m.perk.n <= 1)) delete m.perk;
         if (m.log.length > 50) m.log = m.log.slice(-50);
       });
+      if (f.perk !== undefined && !(isObj(f.perk) && Array.isArray(f.perk.tids))) f.perk = { tids: [] };
+      if (f.perk) f.perk.tids = f.perk.tids.filter(function (x) { return ids.indexOf(x) >= 0; });
       if (f.ranking != null && !(Array.isArray(f.ranking) && f.ranking.every(function (x) { return ids.indexOf(x) >= 0; }))) f.ranking = null;
       if (f.cur != null && f.order.indexOf(f.cur) < 0) { f.cur = null; f.round = null; }
       if (f.cur && !(f.matches[f.cur] && isObj(f.round))) { f.cur = null; f.round = null; }
@@ -289,8 +296,9 @@
   /* ── 설정 ── */
   store.defaultConfig = function () { return SL.clone(window.SL_CONFIG); };
   /* 저장된 값은 기본값 위에 "타입이 맞는 것만" 얹는다. 미션은 id 기준으로 합친다(config.js 에 미션이 늘어도 보인다) */
-  var CFG_LIMITS = { abilityUses: [0, 10], winsNeeded: [1, 5], magnetAmount: [0, 1000], bonusAmount: [0, 1000], stoneSeconds: [0, 120], finalItemPoints: [0, 1000] };
-  var CFG_NAMES = { abilityUses: '팀당 능력 횟수', winsNeeded: '토너먼트 선승 수', magnetAmount: '에너지 자석 조각', bonusAmount: '공명 칩 조각', stoneSeconds: '시간의 모래(초)', finalItemPoints: '아이템 환산 조각' };
+  var CFG_LIMITS = { abilityUses: [0, 10], winsNeeded: [1, 5], magnetAmount: [0, 1000], bonusAmount: [0, 1000], stoneSeconds: [0, 120], finalItemPoints: [0, 1000], shopMaxItems: [1, 10], perkWins: [0, 1] };
+  var SHOP_PRICE_MAX = 5000;
+  var CFG_NAMES = { abilityUses: '팀당 능력 횟수', winsNeeded: '토너먼트 선승 수', magnetAmount: '에너지 자석 조각', bonusAmount: '공명 칩 조각', stoneSeconds: '시간의 모래(초)', finalItemPoints: '아이템 환산 조각', shopMaxItems: '상점: 팀당 아이템 최대', perkWins: '최다 조각상 머리 승수' };
   store.CFG_LIMITS = CFG_LIMITS;
   /* 설정의 숫자를 범위 안으로(가져온 파일·손으로 고친 저장값). 들어 있는 키만 고친 사본을 돌려주고, 고친 것은 fixes 에 적는다 */
   store.cleanConfig = function (c, fixes) {
@@ -302,6 +310,13 @@
       if (!num(o[k], -Infinity)) { note(CFG_NAMES[k] + ': 숫자가 아니라 기본값으로'); delete o[k]; return; }
       var v = Math.round(SL.clamp(o[k], lim[0], lim[1]));
       if (v !== o[k]) { note(CFG_NAMES[k] + ': ' + String(o[k]).slice(0, 14) + ' → ' + v + ' (' + lim[0] + '~' + lim[1] + ')'); o[k] = v; }
+    });
+    if (isObj(o.shopPrices)) Object.keys(o.shopPrices).forEach(function (k) {
+      var v = o.shopPrices[k];
+      if (!SL.engine || SL.engine.SHOP_KEYS.indexOf(k) < 0) { delete o.shopPrices[k]; return; }
+      if (!num(v, -Infinity)) { note('상점 가격 ' + k + ': 숫자가 아니라 기본값으로'); delete o.shopPrices[k]; return; }
+      var w = Math.round(SL.clamp(v, 0, SHOP_PRICE_MAX));
+      if (w !== v) { note('상점 가격 ' + k + ': ' + String(v).slice(0, 14) + ' → ' + w + ' (0~' + SHOP_PRICE_MAX + ')'); o.shopPrices[k] = w; }
     });
     if (Array.isArray(o.miniPoints)) o.miniPoints = o.miniPoints.slice(0, 8).map(function (v, i) {
       if (!num(v)) return v;
@@ -322,10 +337,12 @@
     var c = read(K.config, isObj);
     if (!c) return nameMissions(d);
     c = store.cleanConfig(c);
-    ['abilityUses', 'winsNeeded', 'magnetAmount', 'bonusAmount', 'stoneSeconds', 'finalItemPoints'].forEach(function (k) {
+    ['abilityUses', 'winsNeeded', 'magnetAmount', 'bonusAmount', 'stoneSeconds', 'finalItemPoints', 'shopMaxItems', 'perkWins'].forEach(function (k) {
       if (num(c[k])) d[k] = c[k];
     });
     if (typeof c.useVideo === 'boolean') d.useVideo = c.useVideo;
+    ['shopOn', 'shopMagnet', 'perkOn'].forEach(function (k) { if (typeof c[k] === 'boolean') d[k] = c[k]; }); // 조각 상점·최다 조각상
+    if (isObj(c.shopPrices)) Object.keys(d.shopPrices).forEach(function (k) { if (num(c.shopPrices[k])) d.shopPrices[k] = c.shopPrices[k]; });
     if (d.winsNeeded < 1) d.winsNeeded = 1;
     if (Array.isArray(c.miniPoints)) d.miniPoints = d.miniPoints.map(function (v, i) { return num(c.miniPoints[i]) ? c.miniPoints[i] : v; });
     if (isObj(c.duelKinds)) Object.keys(d.duelKinds).forEach(function (k) { if (typeof c.duelKinds[k] === 'boolean') d.duelKinds[k] = c.duelKinds[k]; });

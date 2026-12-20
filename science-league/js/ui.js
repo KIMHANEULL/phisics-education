@@ -690,6 +690,7 @@
           ui.confirm('남은 미션을 모두 건너뛰고 이 스테이지를 끝낼까요?', function () { ui.toggleTeacher(false); SL.go(function () { E.clearStage(); }); });
         }, 'wide'));
       }
+      if (SL.shop) SL.shop.teacherButtons(prog, tbtn); // [shop hook]
       body.appendChild(prog);
       var jump = h('div.t-row.jump', h('span.t-label', '스테이지 이동'));
       E.ORDER.forEach(function (id) {

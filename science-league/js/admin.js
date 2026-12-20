@@ -474,6 +474,7 @@
     uv.addEventListener('change', function () { C.useVideo = uv.checked; save(); });
     rules.appendChild(h('div.row', h('label.l', '오프닝 · 엔딩 영상'), h('label', uv, ' 재생 ([새 게임] 직후 · [엔딩 보기] 직후. 영상 파일이 없으면 저절로 건너뜁니다)')));
     main.appendChild(rules);
+    if (SL.shop) main.appendChild(SL.shop.adminPanel(C, save, numInput)); // [shop hook]
 
     ['s1', 's2', 's3', 's4'].forEach(function (sid) {
       var p = h('div.panel', h('h3', STAGE_NAMES[sid] + ' — 미션'));
@@ -521,7 +522,7 @@
   }
 
   /* ════════ 진행 관리 ════════ */
-  var SCREEN_NAMES = { prologue: '프롤로그', setup: '탐험대 결성', map: '월드맵', intro: '스테이지 인트로', mission: '미션 진행 중', clear: '스테이지 클리어', bracket: '대진표', match: '맞대결', reveal: '우승 발표', ending: '엔딩', results: '최종 결과' };
+  var SCREEN_NAMES = { prologue: '프롤로그', setup: '탐험대 결성', map: '월드맵', intro: '스테이지 인트로', mission: '미션 진행 중', clear: '스테이지 클리어', shop: '조각 상점', bracket: '대진표', match: '맞대결', reveal: '우승 발표', ending: '엔딩', results: '최종 결과' }; // [shop hook] shop
   function renderLive() {
     var S = SL.state = store.loadState();
     main.appendChild(h('h2', '진행 관리 — ' + store.cls.name));

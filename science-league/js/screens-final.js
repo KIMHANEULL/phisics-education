@@ -45,7 +45,7 @@
         if (tid == null) { box.appendChild(h('div.br-team.tbd', h('span.br-q', '?'), h('b', '승부를 기다리는 중'))); return; }
         var t = E.team(tid), c = E.charOf(t), seed = f.seeds.indexOf(tid) + 1;
         box.appendChild(h('div.br-team', { class: m.winner === tid ? 'win' : (m.winner != null ? 'lose' : ''), style: '--c:' + c.color + ';--d:' + c.dark },
-          h('div.br-pic', ui.charImg(t.char)), h('small.br-seed', seed + '위'), h('b', t.name), pips(m.wins[side], need),
+          h('div.br-pic', ui.charImg(t.char)), h('small.br-seed', seed + '위'), h('b', t.name), pips(m.wins[side], need), SL.shop ? SL.shop.perkTag(m, side) : null, // [shop hook]
           m.winner === tid ? (m.manual ? h('span.br-crown.manual', { 'data-manual': '', title: '판 결과와 별도로 선생님이 승자를 정했습니다' }, '교사 지정 승') : h('span.br-crown', '승')) : null));
       });
       wrap.appendChild(box);
