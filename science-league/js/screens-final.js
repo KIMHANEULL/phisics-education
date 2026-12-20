@@ -350,7 +350,8 @@
             fx.clear();
             SL.go(function () { if (SL.state.screen !== 'results') return; SL.resetGame(); SL.atTitle = true; });
           }, '처음으로');
-        }, { 'data-act': 'home' }))));
+        }, { 'data-act': 'home' }),
+        SL.bye ? ui.btn('수업 마치기', 'gold huge', function () { SL.bye.open(); }, { 'data-act': 'bye-open' }) : null))); // 수업 마치기 장면(js/screens-bye.js)
     fx.confetti(0);
     ui.onCleanup(fx.clear);
     // 축하 효과음: 이 게임의 결과 화면이 처음 뜰 때 한 번만(같은 화면을 다시 그릴 때는 울리지 않는다). 소리 끄기를 따른다(SL.audio.sfx)
