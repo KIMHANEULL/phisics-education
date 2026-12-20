@@ -312,13 +312,13 @@
     return html;
   }
 
-  var LIT = { sky: 'lit', pic: 'ending', isl: 'lit', flow: 'on', core: 'lit', rings: 3, rays: 'gold', cam: 'rise', c: [960, 360], motes: ['spark', 26, 31], cls: 'lit' };
+  var LIT = { sky: 'lit', pic: 'ending', keep: ['core'], pc: [960, 360], isl: 'lit', flow: 'on', core: 'lit', rings: 3, rays: 'gold', cam: 'rise', c: [960, 360], motes: ['spark', 26, 31], cls: 'lit' };
   var CUTS = {
     /* 프롤로그 (story.js 대사 줄의 bg) */
-    pro1: { pic: 'pro1', sky: 'night', isl: 'lit', core: 'intact', rings: 3, rays: true, cam: 'in', motes: ['spark', 18, 17] },
-    pro2: { pic: 'pro2', sky: 'night', isl: 'lit', flow: 'on', core: 'intact', rings: 3, rays: true, cam: 'pan', motes: ['spark', 22, 19] },
-    pro3: { pic: 'pro3', sky: 'cold', isl: 'dim', flow: 'cut', core: 'cracked', rings: 'dim', cam: 'out', motes: ['dust', 12, 21] },
-    pro4: { pic: 'pro4', pre: 'pro3', pc: [960, 380], sky: 'cold', isl: 'dim', core: 'cracked', cls: 'shatter', cam: 'hit', shards: { n: 24, np: 12, fly: true } },
+    pro1: { pic: 'pro1', keep: ['core'], pc: [960, 300], sky: 'night', isl: 'lit', core: 'intact', rings: 3, rays: true, cam: 'in', motes: ['spark', 18, 17] },
+    pro2: { pic: 'pro2', keep: ['core'], pc: [960, 300], sky: 'night', isl: 'lit', flow: 'on', core: 'intact', rings: 3, rays: true, cam: 'pan', motes: ['spark', 22, 19] },
+    pro3: { pic: 'pro3', keep: ['core'], pc: [960, 330], sky: 'cold', isl: 'dim', flow: 'cut', core: 'cracked', rings: 'dim', cam: 'out', motes: ['dust', 12, 21] },
+    pro4: { pic: 'pro4', pre: 'pro3', keep: ['core'], pc: [960, 350], sky: 'cold', isl: 'dim', core: 'cracked', cls: 'shatter', cam: 'hit', shards: { n: 24, np: 12, fly: true } },
     pro5: { pic: 'pro5', veil: true, pc: [960, 520], sky: 'dark', isl: 'ghost', rings: 'dim', cam: 'drift', shards: { n: 24, np: 12, dim: true }, motes: ['spark', 10, 17] },
     pro6: { pic: 'pro6', keep: ['rays'], pc: [960, 560], sky: 'dawn', isl: 'lit', rings: 'dim', rays: 'gold', cam: 'rise', c: [960, 1010], shards: { n: 14, np: 10, dim: true }, motes: ['spark', 20, 23], cls: 'heroes' },
     /* 엔딩: 첫 줄(점화 직전)은 되살아난 코어, 그 뒤는 불이 붙은 코어 */
@@ -328,7 +328,7 @@
     hub: { pic: 'title', keep: ['core', 'rays'], pc: [960, 466], sky: 'night', isl: 'lit', flow: 'on', core: 'intact', coreCls: 'tl', rings: 2, rays: true, cam: 'still', c: [960, 470], motes: ['spark', 20, 17], cls: 'hub', fore: false },
     map: { sky: 'dark', rings: 'dim', cam: 'still', c: [960, 470], motes: ['spark', 10, 17], fore: false },
     arena: { pic: 'final', keep: ['core'], pc: [960, 250], sky: 'arena', beams: true, core: 'shattered', coreCls: 'small', rings: 2, rays: true, cam: 'still', c: [960, 290], floor: true, motes: ['spark', 16, 17], cls: 'arena', fore: false },
-    mend: { pic: 'restored', sky: 'night', isl: 'lit', flow: 'on', core: 'cracked', rings: 3, rays: true, cam: 'in', motes: ['spark', 22, 29] },
+    mend: { pic: 'restored', keep: ['core'], pc: [960, 330], sky: 'night', isl: 'lit', flow: 'on', core: 'cracked', rings: 3, rays: true, cam: 'in', motes: ['spark', 22, 29] },
     lit: LIT
   };
 

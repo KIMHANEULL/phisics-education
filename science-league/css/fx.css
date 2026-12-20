@@ -16,7 +16,10 @@
 /* 포즈 세트가 있는 캐릭터(.fit): 기본 자세가 칸에 꼭 맞는 배율(--u = 화면 px / 그림 px)을 구해 모든 포즈를 그 배율로 그린다.
  * 기준점은 발 밑(아래 가운데). 팔을 든 포즈는 칸 밖으로 조금 나갈 수 있다 */
 .rig.fit { container-type: size; }
-.rig.fit .rig-body { --u: min(calc(100cqh / var(--ih)), calc(100cqw / var(--iw))); }
+.rig.fit .rig-body { --u: min(calc(100cqh / var(--ih)), calc(100cqw * var(--ow, 1.3) / var(--iw))); }
+/* 키(머리~발)를 기준으로 맞춘다: 팔다리가 긴 캐릭터(몰빙이)는 칸보다 조금(30%까지) 옆으로 넘쳐도 된다 — 몸이 다른 캐릭터보다 작아 보이지 않게.
+   작은 칸(점수판 · 지도 말)과 나란히 붙은 캐릭터 카드에서는 옆과 겹치지 않게 15%까지만 */
+.plate .rig.fit, .token .rig.fit, .slot-pic .rig.fit, .br-pic .rig.fit, .pod .rig.fit { --ow: 1.15; }
 .rig.fit img.char.nat { inset: auto; left: 50%; bottom: 0; max-width: none; width: calc(var(--u) * var(--pw)); height: calc(var(--u) * var(--ph)); margin-left: calc(var(--u) * var(--pw) / -2); object-fit: fill; }
 /* 바깥 그림자는 그림 자체에 준다(움직이는 부모에 필터를 걸면 매 프레임 다시 그려야 한다) */
 .actor .rig img.char, .host .rig img.char, .clear-host .rig img.char { filter: drop-shadow(0 14px 10px rgba(0, 0, 0, .45)); }
@@ -334,3 +337,6 @@
 .map-title .creed { display: inline-block; margin-top: 8px; font-size: 26px; padding: 4px 18px 6px; }
 .map-title .creed::before, .map-title .creed::after { font-size: 15px; margin: 0 8px; }
 .br-title .creed { display: inline-block; margin-left: 26px; vertical-align: 14px; font-size: 28px; }
+/* 점화자 발표(대사): 가운데의 되살아난 코어를 아르케(조각)가 가리지 않게 오른쪽 옆으로, 조금 작게 */
+#stage[data-screen="reveal"] .dlg .actor[data-id="arche"] { position: relative; left: 480px; top: -30px; } /* translate 는 말하기 동작(talk)이 쓴다 */
+#stage[data-screen="reveal"] .dlg .actor[data-id="arche"] .arche-pic img { height: 46%; }

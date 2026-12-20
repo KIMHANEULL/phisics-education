@@ -336,8 +336,13 @@
           h('span.pd-score', h('em', '모은 조각'), h('i.gem'), String(t.score)))));
     });
     var total = S.teams.reduce(function (a, t) { return a + t.score; }, 0);
+    // 작은 축하 말풍선(시상대를 가리지 않게 제목 오른쪽 위). 웃는 얼굴은 그림 글자 대신 SVG(옛 윈도에서도 보이게)
+    var cheer = h('div.res-cheer', { 'data-cheer': '' },
+      h('b', '축하합니다!'),
+      h('span', '열심히 참여한 우리 모든 친구들 칭찬합니다', h('i.res-smile', { html: SMILE })));
     root.appendChild(h('div.results',
       h('div.res-title', SL.logo(true), h('b', '최종 결과')),
+      cheer,
       podium,
       h('div.res-foot', h('span', '순위는 토너먼트 결과 · 네 세계가 함께 모은 에너지 조각  ◆ ' + total),
         ui.btn('처음으로', 'blue huge', function () {
@@ -348,5 +353,12 @@
         }, { 'data-act': 'home' }))));
     fx.confetti(0);
     ui.onCleanup(fx.clear);
+    // 축하 효과음: 이 게임의 결과 화면이 처음 뜰 때 한 번만(같은 화면을 다시 그릴 때는 울리지 않는다). 소리 끄기를 따른다(SL.audio.sfx)
+    var key = rank.join(',') + ':' + S.teams.map(function (t) { return t.id + '=' + t.score; }).join(',');
+    if (cheeredFor !== key) { cheeredFor = key; SL.audio.sfx('cheers'); }
   };
+  var cheeredFor = null;
+  var SMILE = '<svg viewBox="0 0 40 40" width="1.15em" height="1.15em" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#fde047" stroke="#1b1340" stroke-width="3.5"/>' +
+    '<circle cx="14" cy="16" r="2.6" fill="#1b1340"/><circle cx="26" cy="16" r="2.6" fill="#1b1340"/><circle cx="10.5" cy="23" r="3" fill="#fb7185" opacity=".6"/><circle cx="29.5" cy="23" r="3" fill="#fb7185" opacity=".6"/>' +
+    '<path d="M12.5 23.5 Q20 31 27.5 23.5" fill="none" stroke="#1b1340" stroke-width="3.2" stroke-linecap="round"/></svg>';
 })();

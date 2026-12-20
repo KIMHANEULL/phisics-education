@@ -13,7 +13,7 @@ window.SL_STORY = {
   characters: {
     newdong: {
       id: 'newdong', name: '뉴동이', science: '물리학', world: '인과의 탑',
-      img: 'assets/characters/newdong.png',
+      img: 'assets/characters/newdong.webp',
       color: '#1e7bff', dark: '#0b2f7a', accent: '#ff8a1f',
       tagline: '법칙은 배신하지 않는다',
       personality: '원칙주의 열혈파. 말보다 식이 먼저 나온다.',
@@ -26,7 +26,7 @@ window.SL_STORY = {
     },
     molbing: {
       id: 'molbing', name: '몰빙이', science: '화학', world: '플라스크 군도',
-      img: 'assets/characters/molbing.png',
+      img: 'assets/characters/molbing.webp',
       color: '#a78bfa', dark: '#4c2a8a', accent: '#5eead4',
       tagline: '일단 섞어 보면 안다',
       personality: '무표정한 실험광. 표정은 없는데 팔은 여섯 개다.',
@@ -39,7 +39,7 @@ window.SL_STORY = {
     },
     banaroong: {
       id: 'banaroong', name: '바나룽', science: '생명과학', world: '숨의 숲',
-      img: 'assets/characters/banaroong.png',
+      img: 'assets/characters/banaroong.webp',
       color: '#ffc21a', dark: '#8a5a00', accent: '#ef4444',
       tagline: '살아 있으면 다시 할 수 있지',
       personality: '끈질긴 긍정왕. 웃는 얼굴로 끝까지 살아남는다.',
@@ -52,7 +52,7 @@ window.SL_STORY = {
     },
     muam: {
       id: 'muam', name: '무암이', science: '지구과학', world: '판의 대지',
-      img: 'assets/characters/muam.png',
+      img: 'assets/characters/muam.webp',
       color: '#b4622d', dark: '#4a2410', accent: '#6cc04a',
       tagline: '46억 년을 버텼다',
       personality: '무뚝뚝한 버팀목. 투덜대지만 제일 먼저 막아선다.',

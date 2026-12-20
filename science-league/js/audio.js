@@ -172,6 +172,12 @@
     thud: function (d, t) { tone(d, 150, t, 0.1, 0.09, 'triangle', 100); noise(d, t, 0.07, 0.03, 500, 0, 'lowpass'); },
     rim: function (d, t) { tone(d, 520, t, 0.12, 0.06, 'triangle', 470); bell(d, hz(81), t, 0.04, 0.12); },
     swish: function (d, t) { noise(d, t, 0.3, 0.07, 2400, 700); [76, 79, 84].forEach(function (n, i) { bell(d, hz(n), t + 0.1 + i * 0.07, 0.11, 0.26); }); },
+    /* 최종 결과: 폭죽 두 번(펑!) + 짧고 밝은 축하 가락(약 1.3초) */
+    cheers: function (d, t) {
+      noise(d, t, 0.16, 0.09, 1400, 5200); noise(d, t + 0.22, 0.14, 0.07, 1800, 6000);
+      [[72, 0.08], [76, 0.2], [79, 0.32], [84, 0.48]].forEach(function (s) { bell(d, hz(s[0]), t + s[1], 0.12, 0.3); tone(d, hz(s[0]), t + s[1], 0.18, 0.05, 'triangle'); });
+      [76, 79, 84].forEach(function (n) { bell(d, hz(n), t + 0.7, 0.09, 0.6); });
+    },
     clear: function (d, t) { [67, 72, 76, 79, 84].forEach(function (n, i) { bell(d, hz(n), t + i * 0.1, 0.12, 0.3); }); }
   };
   /* 짧은 소리는 같은 크기라도 작게 들리므로 소리마다 보정한다(측정값 기준: 가장 큰 소리도 -16 dBFS 아래) */

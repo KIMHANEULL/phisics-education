@@ -520,10 +520,11 @@
       actorEl[id] = a; actors.appendChild(a);
     });
     var nameEl = h('div.dlg-name'), textEl = h('div.dlg-text'), hint = h('div.dlg-next', '▶');
-    var box = h('div.dlg-box', nameEl, textEl, hint);
+    // 진행 표시(몇 번째 대사인지)는 대화창 안 오른쪽 위에 작게 — 이름표·글·▶ 와 겹치지 않는 자리
     var count = h('div.dlg-count');
+    var box = h('div.dlg-box', nameEl, count, textEl, hint);
     var skip = ui.btn('건너뛰기 ▶▶', 'ghost small dlg-skip', function (e) { e.stopPropagation(); finish(); });
-    var layer = h('div.dlg', actors, opts.title ? h('div.dlg-title', opts.title) : null, box, count, skip);
+    var layer = h('div.dlg', actors, opts.title ? h('div.dlg-title', opts.title) : null, box, skip);
     if (opts.cls) layer.classList.add(opts.cls);
     root.appendChild(layer);
 
@@ -554,11 +555,16 @@
         box.style.setProperty('--c', c.color); box.style.setProperty('--d', c.dark || '#12062e');
       } else { nameEl.style.display = 'none'; box.style.setProperty('--c', '#a5b4fc'); }
       count.textContent = (i + 1) + ' / ' + lines.length;
-      full = l.text; shownN = 0; typing = true; textEl.textContent = ''; hint.style.visibility = 'hidden';
+      full = l.text; shownN = 0; typing = true; hint.style.visibility = 'hidden';
+      // 긴 대사(3줄 이상)는 글씨를 조금 줄이고, 창은 글 높이만큼 위로 늘어난다(game.css .dlg-box.long)
+      box.classList.toggle('long', full.length > 56);
+      // 타자 효과 동안 아직 안 나온 글자는 투명하게 자리만 잡아 둔다 — 줄바꿈·창 높이가 타자 중에 흔들리지 않게
+      var seen = document.createTextNode(''), ghost = h('span.dlg-ghost', full);
+      textEl.textContent = ''; textEl.appendChild(seen); textEl.appendChild(ghost);
       clearInterval(typeTimer);
       typeTimer = setInterval(function () {
         shownN++;
-        textEl.textContent = full.slice(0, shownN);
+        seen.nodeValue = full.slice(0, shownN); ghost.textContent = full.slice(shownN);
         if (shownN % 3 === 1) SL.audio.sfx('type');
         if (shownN >= full.length) endType();
       }, 30);
