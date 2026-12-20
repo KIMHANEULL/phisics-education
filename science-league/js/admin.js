@@ -68,7 +68,27 @@
   }
   setInterval(updateGameStatus, 2000);
   function copyNote() {
-    return h('div.copy-note', { 'data-copy-note': '' }, '과제연구 문제가 아직 역학과 에너지 문제 복사본이에요. 지금은 기본 문제 파일(data/questions.js)을 그대로 씁니다(관리 화면에서 고친 역학과 에너지 문제가 아님). 「과학과제연구」 반을 골라 [문제 은행] 탭에서 고치면, 그때부터 역학과 에너지 은행과 따로 저장됩니다.');
+    return h('div.copy-note', { 'data-copy-note': '' }, 'data/questions-research.js 를 찾지 못해 과제연구 은행이 역학과 에너지 기본 문제(data/questions.js) 복사본으로 열렸어요. 게임 폴더의 data 폴더에 questions-research.js 를 넣으면 과제연구 전용 기본 문제가 됩니다.');
+  }
+  /* 기본 문제가 어디서 왔는지(과목마다) */
+  function srcLabel(sub) {
+    var src = store.defaultSource(sub);
+    return src === 'research' ? '과제연구 기본 문제 (data/questions-research.js)' : src === 'mech-copy' ? '역학과 에너지 기본 문제 복사본 (questions-research.js 없음)' :
+      src === 'mech' ? '기본 문제 (data/questions.js)' : '더미 문제 (문제 파일 없음)';
+  }
+  /* 과제연구 수정본이 있는데 새 기본 문제 파일이 생겼을 때 한 번 알린다 */
+  function researchNewNote() {
+    if (!store.researchNewPending()) return null;
+    var info = store.bankInfo('research');
+    return h('div.rnew-note', { 'data-rnew': '' },
+      h('b', '과제연구 새 기본 문제가 있습니다'), ' — 지금 과제연구 반은 이 브라우저에 저장된 수정본(' + info.count + '문제)을 씁니다. ',
+      B('새 기본 문제로 바꾸기', function () {
+        if (!confirm('과제연구 은행을 새 기본 문제(data/questions-research.js, ' + store.defaultBank('research').length + '문제)로 바꿀까요?\n\n지금 수정본 ' + info.count + '문제는 「바꾸기 전 문제」 백업으로 남깁니다([데이터 · 초기화] 탭에서 되살릴 수 있음).')) return;
+        var r = store.useResearchDefault();
+        if (!r.ok) return msg(r.why, true);
+        msg('과제연구 은행을 새 기본 문제로 바꿨습니다'); render();
+      }, 'pri sm', { 'data-act': 'rnew-use' }), ' ',
+      B('지금 수정본 그대로 두기', function () { store.dismissResearchNew(); msg('수정본을 그대로 씁니다'); render(); }, 'sm', { 'data-act': 'rnew-keep' }));
   }
   function bankLabel() { return '「' + store.SUBJECTS[store.cls.subject] + '」 문제 은행'; }
 
@@ -162,6 +182,7 @@
       store.getBank(); store.getConfig(); if (tab !== 'live') store.loadState();
       store.notices().forEach(function (n) { main.appendChild(h('div.notice', { 'data-notice': n.key }, store.noticeText(n))); });
       if (store.notices().length) main.appendChild(h('div.bar', B('알림 확인 (지우기)', function () { store.clearNotices(); render(); }, 'sm', { 'data-act': 'notice-ok' })));
+      var rn = researchNewNote(); if (rn) main.appendChild(rn);
       ({ bank: renderBank, config: renderConfig, live: renderLive, data: renderData, classes: renderClasses })[tab]();
     } finally { rendering = false; }
     window.scrollTo(0, y);
@@ -178,10 +199,20 @@
       stats.appendChild(h('span', STAGE_NAMES[s] + ' — 켜짐 ' + all.filter(function (q) { return q.enabled; }).length + ' / 전체 ' + all.length));
     });
     var research = store.cls.subject === 'research', users = store.bankUsers(store.cls.subject);
-    main.appendChild(h('h2', bankLabel() + ' ', h('span.tag' + (store.bankIsCustom() ? '.cus' : ''), store.bankIsCustom() ? '이 브라우저에 저장된 수정본 사용 중' : (store.usingFallback() ? '더미 문제 (data/questions.js 없음)' : research ? '역학과 에너지 기본 문제 복사본 (data/questions.js)' : '기본 문제 (data/questions.js)'))));
+    main.appendChild(h('h2', bankLabel() + ' ', h('span.tag' + (store.bankIsCustom() ? '.cus' : ''), store.bankIsCustom() ? '이 브라우저에 저장된 수정본 사용 중' : srcLabel(store.cls.subject))));
     main.appendChild(h('p.help', { 'data-bank-users': '' }, '이 은행을 쓰는 반: ' + users.join(', ') + (users.length > 1 ? ' — 여기서 고치면 이 반들에 모두 적용됩니다.' : '.') + ' 고친 내용은 이 브라우저에만 저장됩니다. 다른 PC로 옮기려면 [반 관리 · 옮기기] 탭을 쓰세요.'));
-    if (research && !store.bankIsCustom()) main.appendChild(copyNote());
+    if (research && !store.bankIsCustom() && store.defaultSource('research') === 'mech-copy') main.appendChild(copyNote());
     main.appendChild(stats);
+    // 다른 과목 은행의 S1 TMI 문항을 그대로 가져오기(선생님 TMI 는 두 과목이 같을 때가 많다)
+    var other = research ? 'mech' : 'research';
+    main.appendChild(h('div.bar.tmi-copy', B(store.SUBJECTS[other] === '과학과제연구' ? '과제연구 TMI 그대로 가져오기' : store.SUBJECTS[other] + ' TMI 그대로 가져오기', function () {
+      var n = store.bankOf(other).filter(function (q) { return q.stage === 's1' && q.category === 'TMI'; }).length;
+      if (!n) return msg(store.SUBJECTS[other] + ' 은행에 S1 TMI 문항이 없습니다', true);
+      if (!confirm('「' + store.SUBJECTS[other] + '」 은행의 S1 TMI 문항 ' + n + '개로 ' + bankLabel() + '의 S1 TMI 문항을 모두 바꿀까요?\n\n다른 문항은 그대로입니다. 지금 은행은 「바꾸기 전 문제」 백업으로 남깁니다([데이터 · 초기화] 탭에서 되살릴 수 있음).')) return;
+      var r = store.copyTmiFrom(other);
+      if (!r.ok) return msg(r.why || '저장하지 못했습니다 — 저장 공간이 부족합니다', true);
+      msg('TMI 문항 ' + r.count + '개를 가져왔습니다'); render();
+    }, 'sm', { 'data-act': 'tmi-copy' }), h('span.help', ' S1 TMI 문항만 바꿉니다')));
 
     var stageSel = h('select', { 'aria-label': '스테이지 필터' }, h('option', { value: '' }, '모든 스테이지'),
       Object.keys(STAGE_NAMES).map(function (s) { return h('option', { value: s, selected: filter.stage === s }, STAGE_NAMES[s]); }));
@@ -499,7 +530,7 @@
       return;
     }
     var sid = S.cur ? S.cur.stageId : E.stageId(), m = E.mission(), sig = sigOf(S);
-    main.appendChild(h('div.panel.where', '현재: ', h('b', story.stages[sid].no + ' ' + story.stages[sid].name), ' · ' + (SCREEN_NAMES[S.screen] || S.screen) + (m && S.screen === 'mission' ? ' — ' + m.name : ''),
+    main.appendChild(h('div.panel.where', '현재: ', h('b', story.stages[sid].no + ' ' + story.stages[sid].name), ' · ' + (SCREEN_NAMES[S.screen] || S.screen) + (m && S.screen === 'mission' ? ' — ' + store.missionName(m) : ''),
       h('p.help', '여기서 바꾸면 게임 창에 바로 반영됩니다. 미니게임을 하는 도중에 바꾸면 그 팀의 도전이 처음부터 다시 시작됩니다.')));
 
     // 팀
@@ -670,9 +701,9 @@
     Object.keys(store.SUBJECTS).forEach(function (sub) {
       var info = store.bankInfo(sub), users = store.bankUsers(sub);
       bp.appendChild(h('div.row', { 'data-bank-info': sub }, h('label.l', store.SUBJECTS[sub]),
-        h('span', (info.custom ? '이 브라우저에 저장된 수정본 ' : sub === 'research' ? '역학과 에너지 기본 문제 복사본 ' : '기본 문제(data/questions.js) ') + info.count + '문제'),
+        h('span', (info.custom ? '이 브라우저에 저장된 수정본 ' : srcLabel(sub) + ' ') + info.count + '문제'),
         h('span.tag', '쓰는 반: ' + (users.length ? users.join(', ') : '없음'))));
-      if (sub === 'research' && !info.custom) bp.appendChild(copyNote());
+      if (sub === 'research' && !info.custom && info.source === 'mech-copy') bp.appendChild(copyNote());
     });
     main.appendChild(bp);
 
@@ -769,7 +800,7 @@
       checks.push(chk);
       box.appendChild(h('label.item', chk, h('div',
         h('b', '「' + store.SUBJECTS[sub] + '」 문제 은행' + (users.length ? ' (이 컴퓨터에서 쓰는 반: ' + users.join(', ') + ' — 함께 바뀝니다)' : '')),
-        h('div.now', '지금 이 컴퓨터: ' + (info.custom ? '수정본 ' + info.count + '문제' : (sub === 'research' ? '역학과 에너지 기본 문제 복사본 ' : '기본 문제 ') + info.count + '문제')),
+        h('div.now', '지금 이 컴퓨터: ' + (info.custom ? '수정본 ' + info.count + '문제' : (sub === 'research' ? '과제연구 기본 문제 ' : '기본 문제 ') + info.count + '문제')),
         h('div.file', '파일의 것으로: ' + (b ? '수정본 ' + b.length + '문제' : '기본 문제(수정하지 않은 상태)')),
         wipes ? h('div.wipe', { 'data-imp-wipe': sub }, '⚠ 체크하면 이 컴퓨터의 수정본 ' + info.count + '문제가 지워집니다(기본 문제로 돌아감). 그래서 처음에는 체크를 빼 두었습니다.') : null)));
     });
@@ -825,7 +856,8 @@
     p1.appendChild(h('div.bar',
       B('JSON 내보내기', function () { download('science-league-questions' + (store.cls.subject === 'research' ? '-research' : '') + '.json', JSON.stringify(store.getBank(), null, 2)); }, 'pri', { 'data-act': 'export' }),
       B('questions.js 형식으로 내보내기', function () {
-        download('questions.js', '/* SCIENCE LEAGUE 문제 은행 (관리 화면에서 내보냄) */\nwindow.SL_QUESTIONS = ' + JSON.stringify(store.getBank(), null, 2) + ';\n', 'text/javascript');
+        var rs = store.cls.subject === 'research';
+        download(rs ? 'questions-research.js' : 'questions.js', '/* SCIENCE LEAGUE 문제 은행 (관리 화면에서 내보냄) */\nwindow.SL_QUESTIONS' + (rs ? '_RESEARCH' : '') + ' = ' + JSON.stringify(store.getBank(), null, 2) + ';\n', 'text/javascript');
       }),
       h('label.b', '가져오기 (내보낸 파일)', file)));
     p1.appendChild(h('p.help', '가져오기는 이 화면에서 내보낸 파일(JSON, 또는 「questions.js 형식」)만 받습니다. 손으로 쓴 data/questions.js(따옴표 없는 키·주석 포함)는 가져올 수 없습니다 — 그 파일은 data 폴더에 두면 그대로 기본 문제가 됩니다.'));
@@ -842,10 +874,10 @@
     main.appendChild(p1);
 
     main.appendChild(h('div.panel', h('h3', bankLabel() + ' 기본값으로 되돌리기'),
-      h('p.help', '이 브라우저에 저장된 수정본을 지우고 data/questions.js 의 문제로 돌아갑니다' + (store.cls.subject === 'research' ? '(과제연구 은행은 다시 역학과 에너지 문제 복사본이 됩니다)' : '') + '. 다른 과목의 은행은 그대로입니다. ' + (store.bankIsCustom() ? '(지금 수정본 사용 중)' : '(지금 기본 문제 사용 중)')),
+      h('p.help', '이 브라우저에 저장된 수정본을 지우고 ' + (store.cls.subject === 'research' ? 'data/questions-research.js(과제연구 기본 문제)' : 'data/questions.js') + ' 의 문제로 돌아갑니다. 지운 수정본은 「바꾸기 전 문제」 백업으로 남깁니다. 다른 과목의 은행은 그대로입니다. ' + (store.bankIsCustom() ? '(지금 수정본 사용 중)' : '(지금 기본 문제 사용 중)')),
       B('문제 은행 기본값으로', function () {
         if (!confirm(bankLabel() + '에서 고친 문제가 모두 사라집니다. 기본값으로 되돌릴까요?')) return;
-        store.resetBank(); msg('기본 문제로 되돌렸습니다'); render();
+        store.backupBank(); store.resetBank(); msg('기본 문제로 되돌렸습니다'); render();
       }, 'danger', store.bankIsCustom() ? { 'data-act': 'bank-reset' } : { disabled: '' })));
 
     main.appendChild(h('div.panel', h('h3', '게임 초기화 — ' + store.cls.name),
