@@ -17,7 +17,7 @@
     return {
       v: 1, rev: 0, at: 0, started: false, screen: 'prologue', dlg: 0,
       teams: [], stageIdx: 0, mapFrom: 0, done: {},
-      usedQ: [], cur: null, final: null, undo: []
+      usedQ: [], cur: null, final: null, undo: [], shopLog: []
     };
   };
 
@@ -600,10 +600,60 @@
   E.toMap = function () {
     var st = S();
     if (st.screen !== 'clear' || !st.cur) return false;
+    if (E.shopWanted()) { st.screen = 'shop'; st.cur.shop = { opened: Date.now() }; return true; } // 조각 상점을 거쳐 지도로
+    return leaveStage();
+  };
+  function leaveStage() {
+    var st = S();
     st.mapFrom = st.stageIdx;
     st.stageIdx = Math.min(ORDER.length - 1, st.stageIdx + 1);
     st.cur = null; st.screen = 'map'; st.undo = [];
     return true;
+  }
+
+  /* ── 조각 상점 ── 스테이지 클리어 화면의 [지도로] 다음에 열린다(S4 클리어 뒤 = FINAL 직전에는 열지 않는다) */
+  var SHOP_KEYS = ['lens', 'stone', 'bonus', 'magnet', 'ability'];
+  E.SHOP_KEYS = SHOP_KEYS;
+  E.shopWanted = function () {
+    var st = S(), c = st.cur;
+    return !!(cfg().shopOn && c && c.stageId !== 'final' && ORDER[ORDER.indexOf(c.stageId) + 1] !== 'final');
+  };
+  /* 지금 설정의 상품 목록 [{key, price}] (에너지 자석은 설정에서 켰을 때만) */
+  E.shopList = function () {
+    var C = cfg(), P = C.shopPrices || {};
+    return SHOP_KEYS.filter(function (k) { return k !== 'magnet' || C.shopMagnet; })
+      .map(function (k) { return { key: k, price: Math.max(0, Number(P[k]) || 0) }; });
+  };
+  E.shopPrice = function (key) {
+    var it = E.shopList().filter(function (x) { return x.key === key; })[0];
+    return it ? it.price : null;
+  };
+  E.canBuy = function (tid, key) {
+    var st = S(), t = E.team(tid), price = E.shopPrice(key), C = cfg();
+    if (st.screen !== 'shop' || !t) return { ok: false, why: '상점이 열려 있지 않습니다' };
+    if (price == null) return { ok: false, why: '팔지 않는 상품입니다' };
+    if (t.score < price) return { ok: false, why: '조각이 ' + (price - t.score) + ' 모자랍니다' };
+    if (key === 'ability') {
+      if (t.abilityLeft >= SL.store.LIMITS.ability) return { ok: false, why: '능력 횟수는 ' + SL.store.LIMITS.ability + '회까지입니다' };
+    } else if (t.items.length >= C.shopMaxItems) return { ok: false, why: '아이템은 ' + C.shopMaxItems + '개까지 가질 수 있습니다' };
+    return { ok: true, price: price };
+  };
+  E.shopBuy = function (tid, key) {
+    var chk = E.canBuy(tid, key), st = S(), t = E.team(tid);
+    if (!chk.ok) return chk;
+    E.pushUndo('상점 구입');
+    t.score = Math.max(0, t.score - chk.price);
+    if (key === 'ability') t.abilityLeft = Math.min(SL.store.LIMITS.ability, t.abilityLeft + 1);
+    else t.items.push(key);
+    st.shopLog.push({ stage: st.cur.stageId, tid: tid, key: key, price: chk.price, at: Date.now() });
+    if (st.shopLog.length > 200) st.shopLog = st.shopLog.slice(-200);
+    return { ok: true, price: chk.price };
+  };
+  /* [상점 닫기]·교사 메뉴 [상점 건너뛰기]: 지도로. 클리어 화면에서 부르면 상점을 건너뛴다 */
+  E.shopClose = function () {
+    var st = S();
+    if ((st.screen !== 'shop' && st.screen !== 'clear') || !st.cur) return false;
+    return leaveStage();
   };
   /* 교사: 미션 건너뛰기. expect 는 E.nextMission 과 같다 */
   E.skipMission = function (expect) {
@@ -650,9 +700,54 @@
       f.order = ['final'];
     }
     st.final = f;
+    // 최다 조각상: FINAL 시작 때 조각이 가장 많은 팀(동점이면 모두)은 첫 경기에서 1승을 안고 시작한다
+    var max = Math.max.apply(null, st.teams.map(function (t) { return t.score; }));
+    f.perk = { tids: st.teams.filter(function (t) { return t.score === max; }).map(function (t) { return t.id; }) };
+    f.order.forEach(function (id) { applyPerk(f.matches[id]); });
+  };
+  /* 첫 경기 자리(준결승 자리, 3팀이면 결승의 부전승 자리도)인지 */
+  function entrySlot(f, id, side) {
+    if (f.n >= 4) return id === 'sf1' || id === 'sf2';
+    if (f.n === 3) return id === 'sf1' || (id === 'final' && side === 0);
+    return id === 'final';
+  }
+  /* 지금 설정에서 머리 승수(n선승을 넘지 않게: 1선승이면 0) */
+  E.perkWins = function () {
+    var C = cfg();
+    if (!C.perkOn) return 0;
+    return Math.max(0, Math.min(Number(C.perkWins) || 0, 1, C.winsNeeded - 1));
+  };
+  /* 경기 하나에 최다 조각상 머리 승을 (다시) 반영한다. 승자가 정해진 경기는 건드리지 않는다.
+   * m.perk = {side: 0|1|null, n, why: 'cancel'(둘 다 최다) | 'need1'(1선승이라 없음) | null} */
+  function applyPerk(m) {
+    var f = S().final;
+    if (!f || !m || m.winner != null) return;
+    if (m.perk && m.perk.side != null && m.perk.n) {
+      m.wins[m.perk.side] = Math.max(0, m.wins[m.perk.side] - m.perk.n);
+      m.log = m.log.filter(function (x) { return x.kind !== 'perk'; });
+    }
+    delete m.perk;
+    var tids = f.perk && Array.isArray(f.perk.tids) ? f.perk.tids : [];
+    var has = [m.a, m.b].map(function (tid, side) { return tid != null && tids.indexOf(tid) >= 0 && entrySlot(f, m.id, side); });
+    if (!has[0] && !has[1]) return;
+    var C = cfg();
+    if (!C.perkOn || !(Number(C.perkWins) > 0)) return;
+    var both = m.a != null && m.b != null && tids.indexOf(m.a) >= 0 && tids.indexOf(m.b) >= 0; // 둘 다 최다 조각상이면 서로 지운다
+    if (both) { m.perk = { side: null, n: 0, why: 'cancel' }; return; }
+    var n = E.perkWins(), side = has[0] ? 0 : 1;
+    if (!n) { m.perk = { side: side, n: 0, why: 'need1' }; return; }
+    m.perk = { side: side, n: n, why: null };
+    m.wins[side] += n;
+    for (var i = 0; i < n; i++) m.log.unshift({ kind: 'perk', side: side });
+  }
+  /* 설정(최다 조각상·n선승)이 바뀌었을 때: 아직 승자가 없는 경기에 다시 반영 */
+  E.syncPerk = function () {
+    var f = S().final;
+    if (!f) return;
+    f.order.forEach(function (id) { applyPerk(f.matches[id]); });
   };
   function loserOf(m) { return m.winner == null ? null : (m.winner === m.a ? m.b : m.a); }
-  function resetMatch(m) { m.wins = [0, 0]; m.winner = null; m.manual = false; m.log = []; }
+  function resetMatch(m) { m.wins = [0, 0]; m.winner = null; m.manual = false; m.log = []; delete m.perk; applyPerk(m); }
   /* 준결승 결과를 결승·3/4위전 자리에 반영. 자리가 바뀌면 그 경기 결과는 지운다 */
   E.propagate = function () {
     var f = S().final, M = f.matches;
@@ -709,7 +804,7 @@
   E.KIND_NAMES = { quiz: '스피드 퀴즈', reaction: '반응 속도 맞대결', ten: '정확히 10초 맞대결', predict: '도착 시각 예측 맞대결' };
   function makeRound(kind) {
     var st = S(), f = st.final, m = f.matches[f.cur];
-    var r = { kind: kind, no: m.wins[0] + m.wins[1] + 1, phase: 'ready', qid: null, open: false, shown: false, won: null, note: '' };
+    var r = { kind: kind, no: m.wins[0] + m.wins[1] + 1 - (m.perk && m.perk.n || 0), phase: 'ready', qid: null, open: false, shown: false, won: null, note: '' };
     if (kind === 'quiz') {
       var p = E.pool('duel');
       if (!p.length) { r.kind = 'reaction'; return r; }
@@ -759,6 +854,7 @@
   E.applyWinsNeeded = function () {
     var st = S(), f = st.final, need = cfg().winsNeeded, changed = false;
     if (!f) return false;
+    E.syncPerk(); // 1선승으로 바뀌면 머리 승을 먼저 거둔다(머리 승만으로 이기는 일이 없게)
     f.order.forEach(function (id) {
       var m = f.matches[id];
       if (m.winner != null || m.a == null || m.b == null) return;
@@ -810,6 +906,7 @@
     } else if (f.n === 3) {
       M.final.a = ids[0]; M.final.b = null; M.sf1.a = ids[1]; M.sf1.b = ids[2];
     } else { M.final.a = ids[0]; M.final.b = ids[1]; }
+    E.syncPerk();
     f.cur = null; f.round = null; f.ranking = null; st.champ = null;
     if (st.screen === 'match' || st.screen === 'reveal' || st.screen === 'ending' || st.screen === 'results') st.screen = 'bracket';
     return true;

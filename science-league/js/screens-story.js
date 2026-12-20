@@ -359,7 +359,7 @@
     }
     var hostBox = h('div.clear-host', ui.charImg(host, '', 'cheer'),
       h('div.say', { style: '--c:' + story.characters[host].color }, h('b', story.characters[host].name), h('p', line ? line.text : '')));
-    var next = ui.btn('지도로 ▶', 'gold huge', function () { SL.go(function () { E.toMap(); }); }, { 'data-act': 'to-map', 'data-primary': true });
+    var next = ui.btn(E.shopWanted && E.shopWanted() ? '조각 상점 ▶' : '지도로 ▶', 'gold huge', function () { SL.go(function () { E.toMap(); }); }, { 'data-act': 'to-map', 'data-primary': true }); // [shop hook]
     root.appendChild(h('div.clear',
       h('div.clear-title', h('small', st.no + ' · ' + st.name), h('b', 'STAGE CLEAR!')),
       h('div.clear-body', hostBox, h('div.clear-right', rows, gifts)), next));
