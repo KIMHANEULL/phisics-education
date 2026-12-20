@@ -711,6 +711,9 @@
     body.appendChild(h('div.t-row',
       tbtn('🗂 관리 화면 열기 (문제·설정)', function () { window.open('admin.html?c=' + encodeURIComponent(SL.store.cls.id), 'sl-admin'); }, 'wide'),
       tbtn('⌂ 타이틀로', function () { ui.toggleTeacher(false); SL.go(function () { SL.atTitle = true; }); }, 'wide')));
+    // [수업 마치기] 장면 연결(js/screens-bye.js): 게임 상태는 그대로 둔다
+    var byeBtn = tbtn('수업 마치기 — 다음 시간에 만나요', function () { ui.toggleTeacher(false); if (SL.bye) SL.bye.open(); }, 'wide');
+    byeBtn.setAttribute('data-act', 'bye-open'); body.appendChild(h('div.t-row', byeBtn));
     var cb = tbtn('🏫 반 바꾸기 — 지금: ' + SL.esc(SL.store.cls.name), function () { ui.toggleTeacher(false); ui.closeModal(); SL.classpick.open(true); }, 'wide');
     cb.setAttribute('data-act', 'class-switch');
     body.appendChild(h('div.t-row', cb));

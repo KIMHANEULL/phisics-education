@@ -345,7 +345,8 @@
             fx.clear();
             SL.go(function () { if (SL.state.screen !== 'results') return; SL.resetGame(); SL.atTitle = true; });
           }, '처음으로');
-        }, { 'data-act': 'home' }))));
+        }, { 'data-act': 'home' }),
+        SL.bye ? ui.btn('수업 마치기', 'gold huge', function () { SL.bye.open(); }, { 'data-act': 'bye-open' }) : null))); // 수업 마치기 장면(js/screens-bye.js)
     fx.confetti(0);
     ui.onCleanup(fx.clear);
   };

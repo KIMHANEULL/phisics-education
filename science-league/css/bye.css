@@ -1,0 +1,44 @@
+/* 수업 마치기 장면 「다음 시간에 만나요」 (js/screens-bye.js). 반 이름표(z 92)·저장 경고 위, 중복 창 안내(z 99) 아래 */
+#bye { position: absolute; inset: 0; z-index: 97; overflow: hidden; cursor: pointer; background: #2a1f4f; animation: byeIn .5s ease-out; }
+@keyframes byeIn { from { opacity: 0; } }
+.bye-bg { position: absolute; inset: -30px; background: center / cover no-repeat; animation: byeCam 26s ease-in-out infinite alternate; }
+.bye-bg.none { background: linear-gradient(#ffb48a, #f6d58e 45%, #9bd38a 62%, #c8b89a 63%, #a99a80); }
+@keyframes byeCam { from { transform: scale(1.03) translate(-10px, 4px); } to { transform: scale(1.06) translate(12px, -6px); } }
+.bye-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(20, 12, 50, .35), transparent 30%, transparent 75%, rgba(20, 12, 50, .25)); }
+
+/* 네 친구: 발끝을 같은 바닥선(아래에서 70px)에 */
+.bye-cast { position: absolute; inset: 0; pointer-events: none; }
+.bye-ch { position: absolute; bottom: 70px; width: 0; opacity: 0; }
+.bye-ch.ok { animation: byeArrive .6s calc(var(--d) + .2s) cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes byeArrive { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+.bye-shadow { position: absolute; left: -120px; bottom: -14px; width: 240px; height: 34px; border-radius: 50%; background: radial-gradient(rgba(30, 20, 10, .5), rgba(30, 20, 10, 0) 70%); animation: byeShadow 1.6s var(--d) ease-in-out infinite; }
+.bye-hop { position: absolute; left: 0; bottom: 0; transform: translateX(-50%); animation: byeHop 1.6s var(--d) ease-in-out infinite; }
+.bye-sway { transform-origin: 50% 100%; animation: byeWave .8s var(--d) ease-in-out infinite alternate; }
+.bye-img { display: block; height: 470px; width: auto; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .25)); }
+.bye-ch .rig, .bye-alt { height: 440px; width: auto; }
+@keyframes byeHop { 0%, 55%, 100% { transform: translate(-50%, 0) scale(1, 1); } 62% { transform: translate(-50%, 0) scale(1.04, .96); } 75% { transform: translate(-50%, -34px) scale(.98, 1.03); } 88% { transform: translate(-50%, 0) scale(1.03, .97); } }
+@keyframes byeShadow { 0%, 55%, 100% { transform: scale(1); opacity: 1; } 75% { transform: scale(.75); opacity: .55; } }
+@keyframes byeWave { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+
+/* 꽃잎·반딧불 */
+.bye-fx { position: absolute; inset: 0; pointer-events: none; }
+.bye-petal { position: absolute; top: -40px; width: 18px; height: 12px; border-radius: 12px 0 12px 0; background: linear-gradient(135deg, #fff0f6, #f9a8d4); opacity: .9; animation: byePetal 12s linear infinite; }
+@keyframes byePetal { from { transform: translate(0, 0) rotate(var(--r)); } to { transform: translate(-160px, 1160px) rotate(calc(var(--r) + 540deg)); } }
+.bye-fly { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #fffbe0; box-shadow: 0 0 12px 5px rgba(255, 236, 140, .8); opacity: 0; animation: byeFly 5s ease-in-out infinite; }
+@keyframes byeFly { 0%, 100% { opacity: 0; transform: translate(0, 0); } 40% { opacity: .95; } 70% { opacity: .6; transform: translate(26px, -40px); } }
+
+/* 글: 위쪽(반 이름표가 덮이지 않게 이 층이 그 위에 온다) */
+.bye-title { position: absolute; left: 0; right: 0; top: 56px; text-align: center; pointer-events: none; color: #fff; }
+.bye-sub { display: inline-block; font-family: var(--fu); font-size: 44px; padding: 6px 34px 10px; border-radius: 40px; background: rgba(11, 8, 36, .55); border: 4px solid rgba(255, 255, 255, .5); }
+.bye-big { margin-top: 18px; display: flex; align-items: center; justify-content: center; gap: 22px; font-family: var(--fd); font-size: 128px; line-height: 1.1; color: #ffe066;
+  -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-shadow: 0 10px 0 var(--ink), 0 0 40px rgba(255, 190, 80, .7); }
+.bye-hand { width: 112px; height: 112px; transform-origin: 70% 90%; animation: byeHand .5s ease-in-out infinite alternate; filter: drop-shadow(0 6px 0 var(--ink)); }
+@keyframes byeHand { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+.bye-cls { margin-top: 18px; font-family: var(--fu); font-size: 32px; letter-spacing: 3px; color: #fff; text-shadow: 0 3px 0 var(--ink), 0 0 14px rgba(0, 0, 0, .6); }
+.bye-back { position: absolute; right: 40px; bottom: 30px; font-size: 32px; padding: 12px 34px; }
+
+/* 연출 줄이기: 입자·흔들기·카메라 이동 없음(그림은 그대로 서 있다) */
+#bye.low .bye-fx { display: none; }
+#bye.low .bye-bg, #bye.low .bye-hop, #bye.low .bye-sway, #bye.low .bye-shadow, #bye.low .bye-hand, #bye.low .bye-ch.ok { animation: none !important; }
+#bye.low .bye-ch.ok { opacity: 1; }
+#bye.low .bye-hop { transform: translateX(-50%); }
